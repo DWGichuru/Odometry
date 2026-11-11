@@ -8,6 +8,7 @@ import type { ShiftFormData } from '@/lib/shift-entry';
 import { convertOdometerFieldsToKm } from '@/lib/units';
 import { EntrySource } from '@/types/shift';
 import { alertOnFailure } from '@/lib/alert';
+import { buildShiftListWhere, encodeCursor, parseShiftListQuery } from '@/lib/shift-list-query';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -42,8 +43,12 @@ interface Shift {
   updatedAt: string;
 }
 
-async function handleListShifts(req: NextRequest): Promise<{ shifts: Shift[] }> {
+async function handleListShifts(
+  req: NextRequest,
+): Promise<{ shifts: Shift[]; nextCursor: string | null }> {
   const userId = await requireAuth(req);
+  const query = parseShiftListQuery(req.nextUrl.searchParams);
+  const { limit } = query;
 
   // Check subscription access
   const subscription = await prisma.subscription.findUnique({
@@ -54,10 +59,14 @@ async function handleListShifts(req: NextRequest): Promise<{ shifts: Shift[] }> 
     throw new ApiError('Your subscription has expired', 403, 'SUBSCRIPTION_REQUIRED');
   }
 
-  const shifts = await prisma.shift.findMany({
-    where: { userId },
-    orderBy: { date: 'desc' },
+  // One extra row tells us whether another page exists without a count query.
+  const rows = await prisma.shift.findMany({
+    where: buildShiftListWhere(userId, query),
+    orderBy: [{ date: 'desc' }, { startTime: 'desc' }, { id: 'desc' }],
+    ...(limit !== null && { take: limit + 1 }),
   });
+  const hasMore = limit !== null && rows.length > limit;
+  const shifts = hasMore ? rows.slice(0, limit) : rows;
 
   return {
     shifts: shifts.map((shift) => ({
@@ -76,6 +85,7 @@ async function handleListShifts(req: NextRequest): Promise<{ shifts: Shift[] }> 
       createdAt: shift.createdAt.toISOString(),
       updatedAt: shift.updatedAt.toISOString(),
     })),
+    nextCursor: hasMore ? encodeCursor(shifts[shifts.length - 1]) : null,
   };
 }
 

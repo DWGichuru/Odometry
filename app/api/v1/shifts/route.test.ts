@@ -5,7 +5,7 @@ const { mockPrisma } = vi.hoisted(() => ({
   mockPrisma: {
     subscription: { findUnique: vi.fn() },
     user: { findUnique: vi.fn() },
-    shift: { create: vi.fn(), findUnique: vi.fn() },
+    shift: { create: vi.fn(), findUnique: vi.fn(), findMany: vi.fn() },
   },
 }));
 
@@ -22,8 +22,9 @@ vi.mock("@/lib/alert", () => ({
   alertOnFailure: vi.fn(),
 }));
 
-import { POST } from "@/app/api/v1/shifts/route";
+import { GET, POST } from "@/app/api/v1/shifts/route";
 import { Prisma } from "@/generated/prisma/client";
+import { decodeCursor } from "@/lib/shift-list-query";
 
 const SHIFT_ID = "6f1c2e0a-8b3d-4c5e-9f7a-1b2c3d4e5f60";
 let rows: Map<string, { id: string; userId: string }>;
@@ -143,5 +144,127 @@ describe("POST /api/v1/shifts - client id for safe retries", () => {
 
     expect(res.status).toBe(201);
     expect(mockPrisma.shift.findUnique).not.toHaveBeenCalled();
+  });
+});
+
+function dbShift(id: string, day: string, startHour: number) {
+  const date = new Date(`${day}T00:00:00.000Z`);
+  const at = (hour: number) => new Date(date.getTime() + hour * 3_600_000);
+  return {
+    id,
+    userId: "user-1",
+    date,
+    platform: "UBER",
+    startTime: at(startHour),
+    endTime: at(startHour + 3),
+    amountEarned: 90,
+    tripsCompleted: 6,
+    startOdometer: 1000,
+    endOdometer: 1060,
+    distanceKm: 60,
+    entrySource: "MANUAL",
+    createdAt: at(startHour + 3),
+    updatedAt: at(startHour + 3),
+  };
+}
+
+const NEWEST_FIRST = [
+  dbShift("c", "2026-11-05", 17),
+  dbShift("b", "2026-11-05", 9),
+  dbShift("a", "2026-11-03", 12),
+];
+const ORDER_BY = [{ date: "desc" }, { startTime: "desc" }, { id: "desc" }];
+
+function list(query = "") {
+  return GET(new NextRequest(`http://localhost/api/v1/shifts${query}`));
+}
+
+describe("GET /api/v1/shifts - pagination and filters", () => {
+  it("returns the full list and a null cursor when no params are sent", async () => {
+    mockPrisma.shift.findMany.mockResolvedValue(NEWEST_FIRST);
+
+    const res = await list();
+    const { data } = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(data.shifts.map((s: { id: string }) => s.id)).toEqual(["c", "b", "a"]);
+    expect(data.shifts[0]).toMatchObject({ date: "2026-11-05", startTime: "2026-11-05T17:00:00.000Z" });
+    expect(data.nextCursor).toBeNull();
+    expect(mockPrisma.shift.findMany).toHaveBeenCalledWith({
+      where: { userId: "user-1" },
+      orderBy: ORDER_BY,
+    });
+  });
+
+  it("returns one page plus a cursor for the last row when more rows exist", async () => {
+    mockPrisma.shift.findMany.mockResolvedValue(NEWEST_FIRST);
+
+    const { data } = await (await list("?limit=2")).json();
+
+    expect(mockPrisma.shift.findMany).toHaveBeenCalledWith(expect.objectContaining({ take: 3 }));
+    expect(data.shifts.map((s: { id: string }) => s.id)).toEqual(["c", "b"]);
+    expect(decodeCursor(data.nextCursor)).toEqual({
+      date: NEWEST_FIRST[1].date,
+      startTime: NEWEST_FIRST[1].startTime,
+      id: "b",
+    });
+  });
+
+  it("follows a cursor to the last page and returns a null cursor", async () => {
+    mockPrisma.shift.findMany.mockResolvedValueOnce(NEWEST_FIRST);
+    const first = (await (await list("?limit=2")).json()).data;
+    mockPrisma.shift.findMany.mockResolvedValueOnce(NEWEST_FIRST.slice(2));
+
+    const res = await list(`?limit=2&cursor=${first.nextCursor}`);
+    const { data } = await res.json();
+
+    expect(data.shifts.map((s: { id: string }) => s.id)).toEqual(["a"]);
+    expect(data.nextCursor).toBeNull();
+    const [, second] = mockPrisma.shift.findMany.mock.calls;
+    expect(second[0].where.userId).toBe("user-1");
+    expect(second[0].where.OR).toEqual([
+      { date: { lt: NEWEST_FIRST[1].date } },
+      { date: NEWEST_FIRST[1].date, startTime: { lt: NEWEST_FIRST[1].startTime } },
+      { date: NEWEST_FIRST[1].date, startTime: NEWEST_FIRST[1].startTime, id: { lt: "b" } },
+    ]);
+  });
+
+  it("passes from and to into the findMany where clause", async () => {
+    mockPrisma.shift.findMany.mockResolvedValue([]);
+
+    const { data } = await (await list("?from=2026-11-02&to=2026-11-08")).json();
+
+    expect(data).toEqual({ shifts: [], nextCursor: null });
+    expect(mockPrisma.shift.findMany).toHaveBeenCalledWith({
+      where: {
+        userId: "user-1",
+        date: {
+          gte: new Date("2026-11-02T00:00:00.000Z"),
+          lte: new Date("2026-11-08T00:00:00.000Z"),
+        },
+      },
+      orderBy: ORDER_BY,
+    });
+  });
+
+  it.each(["?limit=0", "?limit=abc", "?cursor=garbage!", "?from=2026-02-30", "?from=2026-11-08&to=2026-11-01"])(
+    "returns 400 for %s without querying shifts",
+    async (query) => {
+      const res = await list(query);
+
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ success: false, code: "VALIDATION_ERROR" });
+      expect(mockPrisma.shift.findMany).not.toHaveBeenCalled();
+    },
+  );
+
+  it("still returns 403 when the subscription has lapsed", async () => {
+    mockPrisma.subscription.findUnique.mockResolvedValue(null);
+
+    const res = await list("?limit=10");
+
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ code: "SUBSCRIPTION_REQUIRED" });
+    expect(mockPrisma.shift.findMany).not.toHaveBeenCalled();
   });
 });

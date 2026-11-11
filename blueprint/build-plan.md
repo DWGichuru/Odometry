@@ -35,3 +35,4 @@
   - [x] 16a. `Insight` model + migration, text-completion OpenAI call, prompt/response parser, and `generateTrendInsights` server action enforcing the 5-per-month cap
   - [x] 16b. Trends page UI - request button with remaining-quota indicator, loading/result/error states, shows the most recent insight on load
 - [x] 17. **Demo user** - re-runnable script that creates a verified, lifetime-free demo account with ~2 months of realistic shift history for App Store review
+- [x] 18. **Shift list pagination** - optional cursor pagination and date filters on `GET /api/v1/shifts`, a `Shift` index, and a versioned API update guide for the iOS team, so the iOS app loads faster
