@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
+    "demo:reset": "tsx prisma/demo-user.ts",
     "postinstall": "prisma generate"
   },
   "prisma": {

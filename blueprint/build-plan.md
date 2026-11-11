@@ -34,3 +34,4 @@
 - [x] 16. **AI trend insights** - on request, an AI-generated summary of a driver's shift history: best times/days to work, ideal shift length, and what's not working. Capped at 5 requests per user per calendar month.
   - [x] 16a. `Insight` model + migration, text-completion OpenAI call, prompt/response parser, and `generateTrendInsights` server action enforcing the 5-per-month cap
   - [x] 16b. Trends page UI - request button with remaining-quota indicator, loading/result/error states, shows the most recent insight on load
+- [x] 17. **Demo user** - re-runnable script that creates a verified, lifetime-free demo account with ~2 months of realistic shift history for App Store review

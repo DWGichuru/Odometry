@@ -17,6 +17,10 @@ scaffolder inside this directory -- it already has scaffold files and will fail.
 - Build: `npm run build`
 - Lint: `npm run lint`
 - Test: `npm test` (Vitest; watch mode: `npm run test:watch`)
+- Demo user: `DEMO_USER_PASSWORD=... npm run demo:reset` (dry run; add `-- --apply`
+  to write). Rebuilds `demo@odometry.app` with ~2 months of shifts against
+  `DIRECT_URL`, for App Store review and demos. The password is the one the
+  reviewers sign in with; never commit it. Aborts if that email has a Stripe customer.
 
 ## Stack specifics
 
