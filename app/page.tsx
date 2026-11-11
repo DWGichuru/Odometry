@@ -312,7 +312,7 @@ export default function LandingPage() {
             Odometry
           </span>
           <nav>
-            <Link href="#" style={{ color: "var(--text-secondary)", marginLeft: 18 }}>Privacy</Link>
+            <Link href="/privacy" style={{ color: "var(--text-secondary)", marginLeft: 18 }}>Privacy</Link>
             <Link href="#" style={{ color: "var(--text-secondary)", marginLeft: 18 }}>Terms</Link>
             <Link href="/sign-in" style={{ color: "var(--text-secondary)", marginLeft: 18 }}>Sign in</Link>
           </nav>

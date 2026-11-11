@@ -14,7 +14,7 @@ interface AppShellProps {
 
 export default function AppShell({ children, authenticated }: AppShellProps) {
   const pathname = usePathname();
-  const showNav = pathname !== "/";
+  const showNav = pathname !== "/" && pathname !== "/privacy";
 
   return (
     <InstallPromptProvider>
