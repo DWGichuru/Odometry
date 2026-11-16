@@ -1,18 +1,25 @@
 "use server";
 
 import { auth } from "@/auth";
-import { createShiftFromSession as createFromSession } from "@/lib/services/shift-session";
+import {
+  createShiftFromSession as createFromSession,
+  type SessionShiftInput,
+} from "@/lib/services/shift-session";
 import { toActionResult } from "@/lib/services/result";
-import type { ExtractedShiftFields } from "@/lib/extract-parser";
+import { isCalendarDate } from "@/lib/shift-time";
 
 export async function createShiftFromSession(
   sessionId: string,
-  extractedFields: ExtractedShiftFields,
+  input: SessionShiftInput,
   timeZone: string,
 ): Promise<{ success: true; shiftId: string } | { error: string }> {
   const session = await auth();
   if (!session?.user?.id) {
     return { error: "You must be signed in." };
   }
-  return toActionResult(await createFromSession(session.user.id, sessionId, extractedFields, timeZone));
+  // Server action arguments arrive untyped from the client.
+  if (!Array.isArray(input?.lines) || (input.date !== null && !isCalendarDate(input.date))) {
+    return { error: "Check the shift details and try again." };
+  }
+  return toActionResult(await createFromSession(session.user.id, sessionId, input, timeZone));
 }

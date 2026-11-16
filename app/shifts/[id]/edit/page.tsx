@@ -1,6 +1,7 @@
 import { auth } from "@/auth";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { EARNINGS_INCLUDE } from "@/lib/shift-earnings";
 import ShiftForm from "@/components/shifts/ShiftForm";
 import DeleteShiftButton from "@/components/shifts/DeleteShiftButton";
 import Link from "next/link";
@@ -16,7 +17,7 @@ export default async function EditShiftPage({ params }: EditShiftPageProps) {
   const { id } = await params;
 
   const [dbShift, userPrefs] = await Promise.all([
-    prisma.shift.findUnique({ where: { id } }),
+    prisma.shift.findUnique({ where: { id }, include: EARNINGS_INCLUDE }),
     prisma.user.findUnique({
       where: { id: session.user.id },
       select: { currency: true, distanceUnit: true },
@@ -30,11 +31,9 @@ export default async function EditShiftPage({ params }: EditShiftPageProps) {
   const shift = {
     id: dbShift.id,
     date: dbShift.date.toISOString().slice(0, 10),
-    platform: dbShift.platform,
+    earnings: dbShift.earnings,
     startTime: dbShift.startTime.toISOString(),
     endTime: dbShift.endTime.toISOString(),
-    amountEarned: dbShift.amountEarned,
-    tripsCompleted: dbShift.tripsCompleted,
     startOdometer: dbShift.startOdometer,
     endOdometer: dbShift.endOdometer,
   };

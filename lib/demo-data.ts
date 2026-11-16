@@ -1,10 +1,11 @@
 import type { ParsedInsights } from "@/lib/insights-parser";
-import { EntrySource, Platform } from "@/types/shift";
+import { totalsFromLines } from "@/lib/shift-earnings";
+import { EntrySource, Platform, type EarningLine } from "@/types/shift";
 
-/** A demo shift shaped like the `Shift` create input, minus `userId`. */
+/** A demo shift shaped like the `Shift` create input, minus `id` and `userId`, plus its lines. */
 export interface DemoShift {
   date: Date;
-  platform: Platform;
+  earnings: EarningLine[];
   startTime: Date;
   endTime: Date;
   amountEarned: number;
@@ -174,13 +175,14 @@ export function buildDemoShifts(today: Date): DemoShift[] {
     const platform = pattern.platforms[Math.floor(random() * pattern.platforms.length)];
     const createdAt = new Date(endTime.getTime() + intBetween(random, [2, 15]) * 60_000);
 
+    const earnings: EarningLine[] = [{ platform, amountEarned, tripsCompleted }];
+
     shifts.push({
       date,
-      platform,
+      earnings,
       startTime,
       endTime,
-      amountEarned,
-      tripsCompleted,
+      ...totalsFromLines(earnings),
       startOdometer,
       endOdometer,
       distanceKm,

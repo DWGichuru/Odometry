@@ -8,9 +8,16 @@ import { extractShiftFromScreenshot } from "@/actions/import";
 import { createShiftFromSession } from "@/actions/review-shift";
 import { getProfilePreferences } from "@/actions/profile";
 import DiscardShiftButton from "@/components/review-shift/DiscardShiftButton";
+import EarningLinesEditor from "@/components/shifts/EarningLinesEditor";
 import type { ShiftSession } from "@/types/shift-session";
-import type { ExtractedShiftFields } from "@/lib/extract-parser";
-import { PLATFORM_LABELS } from "@/lib/platform";
+import {
+  isValid,
+  mergeExtractedLine,
+  toEarningLines,
+  validateEarningLineInputs,
+  type EarningLineInput,
+  type ShiftEntryErrors,
+} from "@/lib/shift-entry";
 import { currencySymbol } from "@/lib/currency";
 import { kmToMiles } from "@/lib/units";
 
@@ -19,13 +26,15 @@ type Step = "screenshot" | "loading" | "summary";
 export default function ReviewShiftPage() {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const addInputRef = useRef<HTMLInputElement>(null);
 
   const [step, setStep] = useState<Step>("screenshot");
   const [session, setSession] = useState<ShiftSession | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [fileName, setFileName] = useState("");
-  const [extractedFields, setExtractedFields] =
-    useState<ExtractedShiftFields | null>(null);
+  const [date, setDate] = useState<string | null>(null);
+  const [lines, setLines] = useState<EarningLineInput[]>([]);
+  const [lineErrors, setLineErrors] = useState<ShiftEntryErrors>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -59,14 +68,17 @@ export default function ReviewShiftPage() {
   };
 
   const handleSave = async () => {
-    if (!session || !extractedFields) return;
+    if (!session) return;
+    const errors = validateEarningLineInputs(lines);
+    setLineErrors(errors);
+    if (!isValid(errors)) return;
     setSaving(true);
     setSaveError(null);
 
     try {
       const result = await createShiftFromSession(
         session.id,
-        extractedFields,
+        { date, lines: toEarningLines(lines) },
         Intl.DateTimeFormat().resolvedOptions().timeZone,
       );
       if ("error" in result) {
@@ -81,30 +93,44 @@ export default function ReviewShiftPage() {
     }
   };
 
-  const handleImport = async () => {
-    if (!file || !session) return;
+  const readScreenshot = async (screenshot: File) => {
+    if (!session) return;
+    const returnTo: Step = lines.length > 0 ? "summary" : "screenshot";
     setStep("loading");
     setErrorMessage(null);
 
     try {
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append("file", screenshot);
       formData.append("startOdometer", String(session.startOdometer));
 
       const result = await extractShiftFromScreenshot(formData);
 
       if ("error" in result) {
         setErrorMessage(result.error);
-        setStep("screenshot");
+        setStep(returnTo);
         return;
       }
 
-      setExtractedFields(result.data);
+      setLines((current) => mergeExtractedLine(current, result.data));
+      setDate((current) => current ?? result.data.date);
+      setLineErrors({});
       setStep("summary");
     } catch {
       setErrorMessage("Could not extract shift data. Try again.");
-      setStep("screenshot");
+      setStep(returnTo);
     }
+  };
+
+  const handleImport = () => {
+    if (file) readScreenshot(file);
+  };
+
+  const handleAddScreenshot = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    // Cleared so picking the same file again still fires a change.
+    e.target.value = "";
+    if (f) readScreenshot(f);
   };
 
   if (!session) return null;
@@ -130,6 +156,9 @@ export default function ReviewShiftPage() {
 
   const formatOdo = (v: number) =>
     String(Math.round(v)).padStart(6, "0");
+
+  const earnedTotal = lines.reduce((sum, l) => sum + (Number(l.amountEarned) || 0), 0);
+  const linesComplete = isValid(validateEarningLineInputs(lines));
 
   return (
     <div className="mx-auto w-full max-w-lg flex-1 p-4">
@@ -281,7 +310,7 @@ export default function ReviewShiftPage() {
         </div>
       )}
 
-      {step === "summary" && extractedFields && (
+      {step === "summary" && (
         <>
           <div
             className="mx-0 mb-[10px] mt-[10px] rounded-[var(--radius-lg)] border border-border p-[14px] px-[16px]"
@@ -293,14 +322,40 @@ export default function ReviewShiftPage() {
               Earned this shift
             </div>
             <div className="mt-[6px] text-[34px] font-bold leading-none tracking-[-0.03em] tabular-nums">
-              {moneySymbol}{(extractedFields.amountEarned ?? 0).toFixed(2)}
+              {moneySymbol}{earnedTotal.toFixed(2)}
             </div>
+            {linesComplete && (
             <div
               className="mt-[8px] inline-flex items-center gap-[6px] rounded-full px-[10px] py-[4px] text-[12px] font-semibold"
               style={{ background: "var(--live-muted)", color: "var(--live)" }}
             >
               <span>✓</span> Nothing left to type
             </div>
+            )}
+          </div>
+
+          <div className="mb-[10px] rounded-[var(--radius-lg)] border border-border bg-surface p-[14px]">
+            <div className="mb-[10px] text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+              🖼 Earnings by platform
+            </div>
+            <EarningLinesEditor
+              lines={lines}
+              errors={lineErrors}
+              moneySymbol={moneySymbol}
+              onChange={setLines}
+              onAdd={() => addInputRef.current?.click()}
+            />
+            <input
+              ref={addInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handleAddScreenshot}
+            />
+            <p className="mt-[8px] text-[11.5px] text-muted">
+              Ran more than one app? Add each platform&apos;s screenshot. One for a
+              platform already listed replaces it.
+            </p>
           </div>
 
           <div className="overflow-hidden rounded-[var(--radius-lg)] border border-border bg-surface">
@@ -308,22 +363,12 @@ export default function ReviewShiftPage() {
               <span className="text-[12px]">🖼</span>
               <span className="text-[13px] text-text-secondary">Date</span>
               <span className="ml-auto text-[13.5px] font-semibold tabular-nums">
-                {extractedFields.date
-                  ? new Date(`${extractedFields.date}T00:00:00`).toLocaleDateString(
+                {date
+                  ? new Date(`${date}T00:00:00`).toLocaleDateString(
                       "en-US",
                       { weekday: "short", month: "short", day: "numeric" },
                     )
                   : formatTime(startedAt)}
-              </span>
-            </div>
-            <div className="flex items-center gap-[12px] border-b border-border px-[14px] py-[8px]">
-              <span className="text-[12px]">🖼</span>
-              <span className="text-[13px] text-text-secondary">Platform</span>
-              <span className="ml-auto text-[13.5px] font-semibold"
-                style={{ color: extractedFields.platform ? "var(--uber)" : undefined }}>
-                {extractedFields.platform
-                  ? PLATFORM_LABELS[extractedFields.platform]
-                  : "—"}
               </span>
             </div>
             <div className="flex items-center gap-[12px] border-b border-border px-[14px] py-[8px]">
@@ -338,20 +383,6 @@ export default function ReviewShiftPage() {
               <span className="text-[13px] text-text-secondary">End time</span>
               <span className="ml-auto text-[13.5px] font-semibold tabular-nums">
                 {formatTime(endedAt)}
-              </span>
-            </div>
-            <div className="flex items-center gap-[12px] border-b border-border px-[14px] py-[8px]">
-              <span className="text-[12px]">🖼</span>
-              <span className="text-[13px] text-text-secondary">Amount earned</span>
-              <span className="ml-auto text-[13.5px] font-semibold tabular-nums">
-                {moneySymbol}{(extractedFields.amountEarned ?? 0).toFixed(2)}
-              </span>
-            </div>
-            <div className="flex items-center gap-[12px] border-b border-border px-[14px] py-[8px]">
-              <span className="text-[12px]">🖼</span>
-              <span className="text-[13px] text-text-secondary">Trips completed</span>
-              <span className="ml-auto text-[13.5px] font-semibold tabular-nums">
-                {extractedFields.tripsCompleted ?? 0}
               </span>
             </div>
             <div className="flex items-center gap-[12px] border-b border-border px-[14px] py-[8px]">
@@ -390,16 +421,7 @@ export default function ReviewShiftPage() {
             <span>⏱ Timestamped</span>
           </div>
 
-          <div className="mt-[12px] mb-[14px] text-center">
-            <Link
-              href="/shifts/new"
-              className="text-[11.5px] font-semibold text-accent"
-            >
-              Something wrong? Edit fields
-            </Link>
-          </div>
-
-          <div className="mb-[14px]">
+          <div className="mt-[12px] mb-[14px]">
             <DiscardShiftButton sessionId={session.id} />
           </div>
 

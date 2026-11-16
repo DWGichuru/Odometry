@@ -5,7 +5,8 @@ import { requireSubscription } from "@/lib/services/access";
 import { fail, type ServiceFailure } from "@/lib/services/result";
 import { isValidTimeZone, toFloatingTime } from "@/lib/shift-time";
 import type { ExtractedShiftFields } from "@/lib/extract-parser";
-import { EntrySource } from "@/types/shift";
+import { validateEarningLines, writeShiftEarnings } from "@/lib/shift-earnings";
+import { EntrySource, Platform, type EarningLine } from "@/types/shift";
 import type { ShiftSession } from "@/types/shift-session";
 import { SessionStatus } from "@/types/shift-session";
 
@@ -205,15 +206,35 @@ export async function discardShiftSession(
   return fail("CONFLICT", "Only a finished shift waiting for review can be discarded.");
 }
 
+/** The legacy single-platform body of a session save. */
 export type SessionShiftFields = Pick<
   ExtractedShiftFields,
   "date" | "platform" | "amountEarned" | "tripsCompleted"
 >;
 
+export interface SessionShiftInput {
+  date: string | null;
+  lines: EarningLine[];
+}
+
+/** One earnings line from the legacy fields; missing values default as they always have. */
+export function sessionInputFromLegacy(fields: SessionShiftFields): SessionShiftInput {
+  return {
+    date: fields.date,
+    lines: [
+      {
+        platform: fields.platform ?? Platform.UBER,
+        amountEarned: fields.amountEarned ?? 0,
+        tripsCompleted: fields.tripsCompleted ?? 0,
+      },
+    ],
+  };
+}
+
 export async function createShiftFromSession(
   userId: string,
   sessionId: string,
-  fields: SessionShiftFields,
+  input: SessionShiftInput,
   timeZone: string,
 ): Promise<{ success: true; shiftId: string } | ServiceFailure> {
   const denied = await requireSubscription(userId);
@@ -221,6 +242,10 @@ export async function createShiftFromSession(
 
   if (!isValidTimeZone(timeZone)) {
     return fail("VALIDATION_ERROR", "A valid IANA time zone is required.");
+  }
+  const lineErrors = validateEarningLines(input.lines);
+  if (lineErrors.length > 0) {
+    return fail("VALIDATION_ERROR", lineErrors.join(" "));
   }
 
   const s = await prisma.shiftSession.findUnique({ where: { id: sessionId } });
@@ -243,20 +268,16 @@ export async function createShiftFromSession(
 
   const data: Prisma.ShiftUncheckedCreateInput = {
     userId,
-    date: fields.date
-      ? new Date(`${fields.date}T00:00:00`)
+    date: input.date
+      ? new Date(`${input.date}T00:00:00`)
       : new Date(`${startTime.toISOString().slice(0, 10)}T00:00:00`),
-    platform: fields.platform ?? "UBER",
     startTime,
     endTime,
-    amountEarned: fields.amountEarned ?? 0,
-    tripsCompleted: fields.tripsCompleted ?? 0,
     startOdometer: s.startOdometer,
     endOdometer: s.endOdometer,
     distanceKm,
     entrySource: EntrySource.ODOMETER,
   };
-
   let shift;
   try {
     // The conditional delete is the real guard: a concurrent second save blocks on
@@ -266,7 +287,9 @@ export async function createShiftFromSession(
         where: { id: sessionId, userId, status: "COMPLETED" },
       });
       if (count === 0) return null;
-      return tx.shift.create({ data });
+      const created = await tx.shift.create({ data });
+      await writeShiftEarnings(tx, created.id, input.lines);
+      return created;
     });
   } catch (err) {
     await alertOnFailure("Failed to create shift from session", err);

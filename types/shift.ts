@@ -10,11 +10,18 @@ export enum EntrySource {
   ODOMETER = "ODOMETER",
 }
 
+/** One platform's share of a shift; a shift holds one line per platform. */
+export interface EarningLine {
+  platform: Platform;
+  amountEarned: number;
+  tripsCompleted: number;
+}
+
 export interface Shift {
   id: string;
   userId: string;
   date: string; // ISO date string
-  platform: Platform;
+  earnings: EarningLine[];
   startTime: string; // ISO datetime
   endTime: string; // ISO datetime
   amountEarned: number;

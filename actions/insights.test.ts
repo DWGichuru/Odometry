@@ -42,7 +42,7 @@ function makeShifts(count: number) {
   return Array.from({ length: count }, (_, i) => ({
     id: `shift-${i}`,
     date: new Date(`2026-06-${String(i + 1).padStart(2, "0")}`),
-    platform: "UBER",
+    earnings: [{ platform: "UBER", amountEarned: 100, tripsCompleted: 8 }],
     startTime: new Date(`2026-06-${String(i + 1).padStart(2, "0")}T09:00:00Z`),
     endTime: new Date(`2026-06-${String(i + 1).padStart(2, "0")}T13:00:00Z`),
     amountEarned: 100,

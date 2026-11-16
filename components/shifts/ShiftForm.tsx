@@ -2,13 +2,14 @@
 
 import { type FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
-import { PLATFORM_LABELS } from "@/lib/platform";
 import { Platform } from "@/types/shift";
-import { isValid, validateShiftEntry } from "@/lib/shift-entry";
-import type { ShiftEntryErrors, ShiftFormData } from "@/lib/shift-entry";
+import { emptyLine, isValid, validateShiftEntry } from "@/lib/shift-entry";
+import type { EarningLineInput, ShiftEntryErrors, ShiftFormData } from "@/lib/shift-entry";
 import { createShift, updateShift } from "@/actions/shifts";
 import { currencySymbol } from "@/lib/currency";
 import { kmToMiles } from "@/lib/units";
+import EarningLinesEditor from "./EarningLinesEditor";
+import { errorClasses, inputClasses, labelClasses } from "./form-classes";
 
 type OdoMode = "odometer" | "distance";
 
@@ -16,11 +17,9 @@ interface ShiftFormProps {
   shift?: {
     id: string;
     date: string;
-    platform: string;
+    earnings: { platform: string; amountEarned: number; tripsCompleted: number }[];
     startTime: string;
     endTime: string;
-    amountEarned: number;
-    tripsCompleted: number;
     startOdometer: number;
     endOdometer: number;
   };
@@ -31,11 +30,6 @@ interface ShiftFormProps {
 function todayLocal(): string {
   return new Date().toLocaleDateString("en-CA");
 }
-
-const labelClasses = "mb-1.5 block text-xs font-medium text-muted";
-const inputClasses =
-  "w-full rounded-sm border border-border bg-background px-3 py-2.5 text-[15px] tabular-nums focus:border-accent focus:ring-2 focus:ring-accent-muted focus:outline-none";
-const errorClasses = "mt-1 text-xs text-danger";
 
 function toDisplayUnit(km: number, unit: "KM" | "MI"): string {
   const value = unit === "MI" ? kmToMiles(km) : km;
@@ -49,8 +43,14 @@ export default function ShiftForm({ shift, currency, distanceUnit }: ShiftFormPr
   const moneySymbol = currencySymbol(currency);
 
   const [date, setDate] = useState(shift?.date ?? todayLocal());
-  const [platform, setPlatform] = useState<Platform>(
-    (shift?.platform as Platform) ?? Platform.UBER,
+  const [lines, setLines] = useState<EarningLineInput[]>(
+    shift
+      ? shift.earnings.map((e) => ({
+          platform: e.platform as Platform,
+          amountEarned: String(e.amountEarned),
+          tripsCompleted: String(e.tripsCompleted),
+        }))
+      : [emptyLine(Platform.UBER)],
   );
   const [startTime, setStartTime] = useState(
     shift
@@ -70,12 +70,6 @@ export default function ShiftForm({ shift, currency, distanceUnit }: ShiftFormPr
         })
       : "",
   );
-  const [amountEarned, setAmountEarned] = useState(
-    shift ? String(shift.amountEarned) : "",
-  );
-  const [tripsCompleted, setTripsCompleted] = useState(
-    shift ? String(shift.tripsCompleted) : "",
-  );
   const [odoMode, setOdoMode] = useState<OdoMode>("odometer");
   const [startOdometer, setStartOdometer] = useState(
     shift ? toDisplayUnit(shift.startOdometer, distanceUnit) : "",
@@ -93,11 +87,9 @@ export default function ShiftForm({ shift, currency, distanceUnit }: ShiftFormPr
   function formData(): ShiftFormData {
     return {
       date,
-      platform,
+      lines,
       startTime,
       endTime,
-      amountEarned,
-      tripsCompleted,
       odoMode,
       startOdometer,
       distance,
@@ -122,11 +114,13 @@ export default function ShiftForm({ shift, currency, distanceUnit }: ShiftFormPr
 
     const fd = new FormData();
     fd.set("date", date);
-    fd.set("platform", platform);
+    for (const line of lines) {
+      fd.append("platform", line.platform);
+      fd.append("amountEarned", line.amountEarned);
+      fd.append("tripsCompleted", line.tripsCompleted);
+    }
     fd.set("startTime", startTime);
     fd.set("endTime", endTime);
-    fd.set("amountEarned", amountEarned);
-    fd.set("tripsCompleted", tripsCompleted);
     fd.set("odoMode", odoMode);
     fd.set("startOdometer", startOdometer);
     fd.set("distance", distance);
@@ -150,8 +144,7 @@ export default function ShiftForm({ shift, currency, distanceUnit }: ShiftFormPr
     setSaved(true);
     setStartTime("");
     setEndTime("");
-    setAmountEarned("");
-    setTripsCompleted("");
+    setLines(lines.map((line) => emptyLine(line.platform)));
     setStartOdometer("");
     setDistance("");
     setEndOdometer("");
@@ -178,26 +171,6 @@ export default function ShiftForm({ shift, currency, distanceUnit }: ShiftFormPr
           {errors.date && <p className={errorClasses}>{errors.date}</p>}
         </div>
 
-        <fieldset>
-          <legend className={labelClasses}>Platform</legend>
-          <div className="flex gap-1 rounded-md bg-surface-raised p-1">
-            {Object.values(Platform).map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => setPlatform(p)}
-                aria-pressed={platform === p}
-                className={`flex-1 cursor-pointer rounded-sm py-2 text-[13px] font-semibold transition-colors ${
-                  platform === p
-                    ? "bg-surface shadow-sm"
-                    : "text-muted hover:text-text-secondary"
-                }`}
-              >
-                {PLATFORM_LABELS[p]}
-              </button>
-            ))}
-          </div>
-        </fieldset>
 
         <div className="grid grid-cols-2 gap-3">
           <div className="min-w-0">
@@ -234,47 +207,12 @@ export default function ShiftForm({ shift, currency, distanceUnit }: ShiftFormPr
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label htmlFor="amountEarned" className={labelClasses}>
-              Amount earned
-            </label>
-            <div className="relative">
-              <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[15px] text-muted">
-                {moneySymbol}
-              </span>
-              <input
-                id="amountEarned"
-                name="amountEarned"
-                inputMode="decimal"
-                placeholder="0.00"
-                value={amountEarned}
-                onChange={(e) => setAmountEarned(e.target.value)}
-                className={`${inputClasses} pl-7`}
-              />
-            </div>
-            {errors.amountEarned && (
-              <p className={errorClasses}>{errors.amountEarned}</p>
-            )}
-          </div>
-          <div>
-            <label htmlFor="tripsCompleted" className={labelClasses}>
-              Trips completed
-            </label>
-            <input
-              id="tripsCompleted"
-              name="tripsCompleted"
-              inputMode="numeric"
-              placeholder="0"
-              value={tripsCompleted}
-              onChange={(e) => setTripsCompleted(e.target.value)}
-              className={inputClasses}
-            />
-            {errors.tripsCompleted && (
-              <p className={errorClasses}>{errors.tripsCompleted}</p>
-            )}
-          </div>
-        </div>
+        <EarningLinesEditor
+          lines={lines}
+          errors={errors}
+          moneySymbol={moneySymbol}
+          onChange={setLines}
+        />
 
         <fieldset>
           <legend className={labelClasses}>Distance entry</legend>

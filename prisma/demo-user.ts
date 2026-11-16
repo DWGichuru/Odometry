@@ -2,6 +2,7 @@
 // Dry run unless --apply. The password comes from DEMO_USER_PASSWORD, never argv,
 // so it stays out of shell history.
 //   DEMO_USER_PASSWORD=... npx tsx prisma/demo-user.ts [--apply]
+import { randomUUID } from "node:crypto";
 import { parseArgs } from "node:util";
 import bcrypt from "bcryptjs";
 import { prisma } from "../lib/prisma";
@@ -46,12 +47,14 @@ function summarize(shifts: DemoShift[]): void {
 
   const byPlatform = new Map<string, { shifts: number; hours: number; earned: number; km: number }>();
   for (const s of shifts) {
-    const row = byPlatform.get(s.platform) ?? { shifts: 0, hours: 0, earned: 0, km: 0 };
-    row.shifts++;
-    row.hours += (s.endTime.getTime() - s.startTime.getTime()) / 3_600_000;
-    row.earned += s.amountEarned;
-    row.km += s.distanceKm;
-    byPlatform.set(s.platform, row);
+    for (const line of s.earnings) {
+      const row = byPlatform.get(line.platform) ?? { shifts: 0, hours: 0, earned: 0, km: 0 };
+      row.shifts++;
+      row.hours += (s.endTime.getTime() - s.startTime.getTime()) / 3_600_000;
+      row.earned += line.amountEarned;
+      row.km += s.distanceKm;
+      byPlatform.set(line.platform, row);
+    }
   }
   for (const [platform, r] of byPlatform) {
     console.log(
@@ -91,8 +94,15 @@ async function rebuildDemoUser(password: string, shifts: DemoShift[]): Promise<v
           },
         },
       });
-      const created = await tx.shift.createMany({
-        data: shifts.map((s) => ({ ...s, userId: user.id })),
+      // Bulk inserts instead of writeShiftEarnings per shift keep this to a few round
+      // trips; buildDemoShifts already sets the totals with totalsFromLines.
+      const rows = shifts.map(({ earnings, ...s }) => ({
+        shift: { ...s, id: randomUUID(), userId: user.id },
+        earnings,
+      }));
+      const created = await tx.shift.createMany({ data: rows.map((r) => r.shift) });
+      await tx.shiftEarning.createMany({
+        data: rows.flatMap((r) => r.earnings.map((line) => ({ ...line, shiftId: r.shift.id }))),
       });
       await tx.insight.create({
         data: { ...DEMO_INSIGHT, userId: user.id, createdAt: new Date(now.getTime() - 3 * DAY_MS) },

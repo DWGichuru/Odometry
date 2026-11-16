@@ -5,7 +5,9 @@ const { mockPrisma } = vi.hoisted(() => ({
   mockPrisma: {
     subscription: { findUnique: vi.fn() },
     user: { findUnique: vi.fn() },
-    shift: { create: vi.fn(), findUnique: vi.fn(), findMany: vi.fn() },
+    shift: { create: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn() },
+    shiftEarning: { deleteMany: vi.fn(), createMany: vi.fn() },
+    $transaction: vi.fn(),
   },
 }));
 
@@ -25,6 +27,7 @@ vi.mock("@/lib/alert", () => ({
 import { GET, POST } from "@/app/api/v1/shifts/route";
 import { Prisma } from "@/generated/prisma/client";
 import { decodeCursor } from "@/lib/shift-list-query";
+import { EARNINGS_INCLUDE } from "@/lib/shift-earnings";
 
 const SHIFT_ID = "6f1c2e0a-8b3d-4c5e-9f7a-1b2c3d4e5f60";
 let rows: Map<string, { id: string; userId: string }>;
@@ -51,6 +54,7 @@ function post(body: Record<string, unknown>) {
 beforeEach(() => {
   vi.clearAllMocks();
   rows = new Map();
+  mockPrisma.$transaction.mockImplementation((run: (tx: typeof mockPrisma) => unknown) => run(mockPrisma));
   vi.mocked(mockPrisma.subscription.findUnique).mockResolvedValue({
     status: "active",
     freeTrialEndsAt: new Date(),
@@ -86,6 +90,62 @@ describe("POST /api/v1/shifts - input formats", () => {
 
     expect(res.status).toBe(400);
     expect(await res.json()).toMatchObject({ success: false, code: "VALIDATION_ERROR" });
+    expect(mockPrisma.shift.create).not.toHaveBeenCalled();
+  });
+});
+
+const earningsBody = {
+  date: validBody.date,
+  startTime: validBody.startTime,
+  endTime: validBody.endTime,
+  startOdometer: validBody.startOdometer,
+  endOdometer: validBody.endOdometer,
+  earnings: [
+    { platform: "UBER", amountEarned: 80, tripsCompleted: 5 },
+    { platform: "LYFT", amountEarned: 40.25, tripsCompleted: 3 },
+  ],
+};
+
+describe("POST /api/v1/shifts - earnings lines", () => {
+  it("creates one shift with a line per platform and summed totals", async () => {
+    const res = await post(earningsBody);
+
+    expect(res.status).toBe(201);
+    expect(mockPrisma.shift.create).toHaveBeenCalledOnce();
+    const [{ data: lines }] = mockPrisma.shiftEarning.createMany.mock.calls[0];
+    expect(lines.map((l: { platform: string }) => l.platform)).toEqual(["UBER", "LYFT"]);
+    expect(mockPrisma.shift.update.mock.calls[0][0].data).toEqual({
+      amountEarned: 120.25,
+      tripsCompleted: 8,
+    });
+  });
+
+  it("writes the legacy body as a single line", async () => {
+    await post(validBody);
+
+    const [{ data: lines }] = mockPrisma.shiftEarning.createMany.mock.calls[0];
+    expect(lines).toEqual([
+      expect.objectContaining({ platform: "UBER", amountEarned: 120, tripsCompleted: 8 }),
+    ]);
+  });
+
+  it.each([
+    ["earnings plus legacy fields", { ...earningsBody, platform: "UBER" }, "not both"],
+    ["an empty earnings array", { ...earningsBody, earnings: [] }, "at least one platform"],
+    [
+      "a repeated platform",
+      { ...earningsBody, earnings: [earningsBody.earnings[0], earningsBody.earnings[0]] },
+      "more than once",
+    ],
+    ["a line missing trips", { ...earningsBody, earnings: [{ platform: "UBER", amountEarned: 5 }] }, "earnings[0]"],
+    ["a string amount", { ...earningsBody, earnings: [{ platform: "UBER", amountEarned: "5", tripsCompleted: 1 }] }, "earnings[0].amountEarned"],
+  ])("returns 400 for %s", async (_label, body, message) => {
+    const res = await post(body);
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.code).toBe("VALIDATION_ERROR");
+    expect(json.error).toContain(message);
     expect(mockPrisma.shift.create).not.toHaveBeenCalled();
   });
 });
@@ -154,7 +214,7 @@ function dbShift(id: string, day: string, startHour: number) {
     id,
     userId: "user-1",
     date,
-    platform: "UBER",
+    earnings: [{ platform: "UBER", amountEarned: 90, tripsCompleted: 6 }],
     startTime: at(startHour),
     endTime: at(startHour + 3),
     amountEarned: 90,
@@ -193,6 +253,7 @@ describe("GET /api/v1/shifts - pagination and filters", () => {
     expect(mockPrisma.shift.findMany).toHaveBeenCalledWith({
       where: { userId: "user-1" },
       orderBy: ORDER_BY,
+      include: EARNINGS_INCLUDE,
     });
   });
 
@@ -244,6 +305,7 @@ describe("GET /api/v1/shifts - pagination and filters", () => {
         },
       },
       orderBy: ORDER_BY,
+      include: EARNINGS_INCLUDE,
     });
   });
 
@@ -257,6 +319,29 @@ describe("GET /api/v1/shifts - pagination and filters", () => {
       expect(mockPrisma.shift.findMany).not.toHaveBeenCalled();
     },
   );
+
+  it("returns the primary platform, totals, and every earnings line", async () => {
+    const multi = {
+      ...dbShift("m", "2026-11-05", 17),
+      earnings: [
+        { platform: "UBER", amountEarned: 30, tripsCompleted: 2 },
+        { platform: "LYFT", amountEarned: 60, tripsCompleted: 4 },
+      ],
+    };
+    mockPrisma.shift.findMany.mockResolvedValue([multi]);
+
+    const { data } = await (await list()).json();
+
+    expect(data.shifts[0]).toMatchObject({
+      platform: "LYFT",
+      amountEarned: 90,
+      tripsCompleted: 6,
+      earnings: [
+        { platform: "UBER", amountEarned: 30, tripsCompleted: 2 },
+        { platform: "LYFT", amountEarned: 60, tripsCompleted: 4 },
+      ],
+    });
+  });
 
   it("still returns 403 when the subscription has lapsed", async () => {
     mockPrisma.subscription.findUnique.mockResolvedValue(null);

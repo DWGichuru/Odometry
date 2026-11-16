@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { callOpenAIChat, buildInsightsPrompt } from "@/lib/openai";
 import { parseInsightsResponse } from "@/lib/insights-parser";
 import { alertOnFailure } from "@/lib/alert";
+import { EARNINGS_INCLUDE } from "@/lib/shift-earnings";
 import { requireSubscription } from "@/lib/services/access";
 import { fail, type ServiceFailure } from "@/lib/services/result";
 
@@ -53,7 +54,11 @@ export async function generateTrendInsights(
   }
 
   const [shifts, user] = await Promise.all([
-    prisma.shift.findMany({ where: { userId }, orderBy: { date: "asc" } }),
+    prisma.shift.findMany({
+      where: { userId },
+      orderBy: { date: "asc" },
+      include: EARNINGS_INCLUDE,
+    }),
     prisma.user.findUnique({ where: { id: userId }, select: { name: true } }),
   ]);
 
@@ -71,7 +76,7 @@ export async function generateTrendInsights(
       amountEarned: s.amountEarned,
       tripsCompleted: s.tripsCompleted,
       distanceKm: s.endOdometer - s.startOdometer,
-      platform: s.platform,
+      earnings: s.earnings,
     })),
     user?.name ?? undefined,
   );

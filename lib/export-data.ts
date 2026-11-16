@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { resolveExportPeriod } from "@/lib/export";
+import { EARNINGS_INCLUDE } from "@/lib/shift-earnings";
 
 export async function getExportContext(
   userId: string,
@@ -16,6 +17,7 @@ export async function getExportContext(
     prisma.shift.findMany({
       where: { userId, date: { gte: period.start, lte: period.end } },
       orderBy: { date: "asc" },
+      include: EARNINGS_INCLUDE,
     }),
   ]);
 

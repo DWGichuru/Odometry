@@ -11,7 +11,7 @@ const SHIFTS = [
     amountEarned: 100,
     tripsCompleted: 8,
     distanceKm: 80,
-    platform: "UBER",
+    earnings: [{ platform: "UBER", amountEarned: 100, tripsCompleted: 8 }],
   },
   {
     date: "2026-06-02",
@@ -22,7 +22,10 @@ const SHIFTS = [
     amountEarned: 90,
     tripsCompleted: 7,
     distanceKm: 75,
-    platform: "LYFT",
+    earnings: [
+      { platform: "UBER", amountEarned: 50, tripsCompleted: 4 },
+      { platform: "LYFT", amountEarned: 40, tripsCompleted: 3 },
+    ],
   },
 ];
 
@@ -45,11 +48,18 @@ describe("buildInsightsPrompt", () => {
     const prompt = buildInsightsPrompt(SHIFTS, "Jordan");
 
     expect(prompt).toContain(
-      "2026-06-01 | Monday | 9:00 AM-1:00 PM | 4.00h | $100.00 | 8 trips | 80.0km | UBER",
+      "2026-06-01 | Monday | 9:00 AM-1:00 PM | 4.00h | $100.00 | 8 trips | 80.0km | UBER $100.00/8 trips",
     );
     expect(prompt).toContain(
-      "2026-06-02 | Tuesday | 10:00 AM-2:00 PM | 4.00h | $90.00 | 7 trips | 75.0km | LYFT",
+      "2026-06-02 | Tuesday | 10:00 AM-2:00 PM | 4.00h | $90.00 | 7 trips | 75.0km | UBER $50.00/4 trips + LYFT $40.00/3 trips",
     );
+  });
+
+  it("tells the model platforms in one shift ran at the same time, so compare per trip", () => {
+    const prompt = buildInsightsPrompt(SHIFTS, "Jordan");
+
+    expect(prompt).toMatch(/at the same time/i);
+    expect(prompt).toMatch(/per trip, not per hour/i);
   });
 
   it("writes to the driver in second person", () => {

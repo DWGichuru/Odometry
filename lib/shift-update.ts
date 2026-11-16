@@ -1,5 +1,7 @@
-import type { ShiftFormData } from "@/lib/shift-entry";
+import type { EarningLineInput, ShiftFormData } from "@/lib/shift-entry";
+import { primaryPlatform, totalsFromLines } from "@/lib/shift-earnings";
 import { convertOdometerFieldsToKm } from "@/lib/units";
+import type { EarningLine, Platform } from "@/types/shift";
 
 export interface ShiftUpdateBody {
   date?: string;
@@ -12,15 +14,21 @@ export interface ShiftUpdateBody {
   startOdometer?: string | number;
   distance?: string | number;
   endOdometer?: string | number;
+  /** Already parsed; replaces every line when sent. */
+  earnings?: EarningLine[] | null;
+}
+
+export interface StoredEarningLine {
+  platform: string;
+  amountEarned: number;
+  tripsCompleted: number;
 }
 
 export interface StoredShift {
   date: Date;
-  platform: string;
+  earnings: StoredEarningLine[];
   startTime: Date;
   endTime: Date;
-  amountEarned: number;
-  tripsCompleted: number;
   startOdometer: number;
   endOdometer: number;
 }
@@ -44,6 +52,49 @@ function toUtcHHMM(date: Date): string {
   return date.toISOString().slice(11, 16);
 }
 
+function toCents(value: string | number): number {
+  return Math.round(Number(value) * 100);
+}
+
+/**
+ * True when a legacy body sets platform, amount, or trips to something other than
+ * what the API reports for the shift (primary platform and totals). Old iOS builds
+ * resend those fields unchanged on every edit, so only a real change counts.
+ */
+export function changesLegacyEarnings(body: ShiftUpdateBody, lines: StoredEarningLine[]): boolean {
+  const totals = totalsFromLines(lines);
+  return (
+    (!isOmitted(body.platform) && body.platform !== primaryPlatform(lines)) ||
+    (!isOmitted(body.amountEarned) && toCents(body.amountEarned) !== toCents(totals.amountEarned)) ||
+    (!isOmitted(body.tripsCompleted) && Number(body.tripsCompleted) !== totals.tripsCompleted)
+  );
+}
+
+function toLineInput(line: StoredEarningLine): EarningLineInput {
+  return {
+    platform: line.platform as Platform,
+    amountEarned: String(line.amountEarned),
+    tripsCompleted: String(line.tripsCompleted),
+  };
+}
+
+/**
+ * `earnings` replaces the lines. Legacy fields edit the line of a single-line shift;
+ * a multi-line shift keeps its lines (the caller rejects a legacy change first).
+ */
+function mergeLines(body: ShiftUpdateBody, stored: StoredEarningLine[]): EarningLineInput[] {
+  if (body.earnings) return body.earnings.map(toLineInput);
+  if (stored.length > 1) return stored.map(toLineInput);
+  const [line] = stored;
+  return [
+    {
+      platform: (body.platform ?? line.platform) as Platform,
+      amountEarned: String(body.amountEarned ?? line.amountEarned),
+      tripsCompleted: String(body.tripsCompleted ?? line.tripsCompleted),
+    },
+  ];
+}
+
 /**
  * Fills a partial PATCH body from the stored shift. Stored fallbacks are put in
  * the form's input shape (`HH:MM` times, km odometer) and only odometer values
@@ -65,11 +116,9 @@ export function mergeShiftUpdate(
 
   const formData: ShiftFormData = {
     date: String(body.date ?? existing.date.toISOString().split("T")[0]),
-    platform: (body.platform ?? existing.platform) as ShiftFormData["platform"],
+    lines: mergeLines(body, existing.earnings),
     startTime: String(body.startTime ?? toUtcHHMM(existing.startTime)),
     endTime: String(body.endTime ?? toUtcHHMM(existing.endTime)),
-    amountEarned: String(body.amountEarned ?? existing.amountEarned),
-    tripsCompleted: String(body.tripsCompleted ?? existing.tripsCompleted),
     odoMode: body.odoMode ?? "odometer",
     startOdometer: isOmitted(body.startOdometer)
       ? String(existing.startOdometer)

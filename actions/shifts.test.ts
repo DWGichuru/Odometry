@@ -5,6 +5,8 @@ const { mockPrisma } = vi.hoisted(() => ({
     subscription: { findUnique: vi.fn() },
     user: { findUnique: vi.fn() },
     shift: { create: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
+    shiftEarning: { deleteMany: vi.fn(), createMany: vi.fn() },
+    $transaction: vi.fn(),
   },
 }));
 
@@ -50,6 +52,7 @@ function baseFormData() {
 describe("createShift - distance unit conversion", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockPrisma.$transaction.mockImplementation((run: (tx: typeof mockPrisma) => unknown) => run(mockPrisma));
   });
 
   it("stores odometer values as-is for a KM user", async () => {

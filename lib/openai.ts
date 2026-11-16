@@ -99,7 +99,13 @@ interface InsightShiftInput {
   amountEarned: number;
   tripsCompleted: number;
   distanceKm: number;
-  platform: string;
+  earnings: { platform: string; amountEarned: number; tripsCompleted: number }[];
+}
+
+function formatBreakdown(earnings: InsightShiftInput["earnings"]): string {
+  return earnings
+    .map((e) => `${e.platform} $${e.amountEarned.toFixed(2)}/${e.tripsCompleted} trips`)
+    .join(" + ");
 }
 
 export function buildInsightsPrompt(
@@ -109,7 +115,7 @@ export function buildInsightsPrompt(
   const rows = shifts
     .map(
       (s) =>
-        `${s.date} | ${s.weekday} | ${s.startTime}-${s.endTime} | ${s.durationHours.toFixed(2)}h | $${s.amountEarned.toFixed(2)} | ${s.tripsCompleted} trips | ${s.distanceKm.toFixed(1)}km | ${s.platform}`,
+        `${s.date} | ${s.weekday} | ${s.startTime}-${s.endTime} | ${s.durationHours.toFixed(2)}h | $${s.amountEarned.toFixed(2)} | ${s.tripsCompleted} trips | ${s.distanceKm.toFixed(1)}km | ${formatBreakdown(s.earnings)}`,
     )
     .join("\n");
 
@@ -117,9 +123,11 @@ export function buildInsightsPrompt(
     ? `You're a coach talking directly to a gig driver named ${driverName}. Address them by name at least once.`
     : "You're a coach talking directly to a gig driver.";
 
-  return `${addressing} Write to them in second person ("you"/"your"), in a warm, conversational tone, like a coach giving advice, not an analyst writing a report. Be honest and critical, not just encouraging: call out what's underperforming as directly as what's going well, so they get maximum value out of their own history instead of a pep talk. Here is every shift from their history, one per line, as "date | weekday | start-end | duration | earnings | trips | distance | platform":
+  return `${addressing} Write to them in second person ("you"/"your"), in a warm, conversational tone, like a coach giving advice, not an analyst writing a report. Be honest and critical, not just encouraging: call out what's underperforming as directly as what's going well, so they get maximum value out of their own history instead of a pep talk. Here is every shift from their history, one per line, as "date | weekday | start-end | duration | earnings | trips | distance | per-platform breakdown":
 
 ${rows}
+
+Earnings and trips are totals for the shift; the last column splits them by platform. When a shift lists more than one platform, those apps ran at the same time during that one stretch of driving, so its hours and distance belong to the whole shift and can't be divided between platforms. Compare platforms per trip, not per hour or per km, unless you are comparing shifts that each used only one platform.
 
 Return ONLY a valid JSON object, no other text, no markdown, no explanation:
 

@@ -21,3 +21,10 @@ export const PLATFORM_FILL: Record<Platform, string> = {
   [Platform.LYFT]: "bg-lyft",
   [Platform.DOORDASH]: "bg-doordash",
 };
+
+/** "Uber + Lyft"; unknown values pass through so nothing is silently dropped. */
+export function platformsLabel(platforms: readonly string[]): string {
+  return platforms
+    .map((p) => (PLATFORM_LABELS as Record<string, string>)[p] ?? p)
+    .join(" + ");
+}

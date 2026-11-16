@@ -10,7 +10,7 @@ import { formatDistance } from "@/lib/units";
 interface ShiftListItemProps {
   id: string;
   date: string;
-  platform: string;
+  platforms: string[];
   startTime: string;
   endTime: string;
   amountEarned: number;
@@ -40,7 +40,7 @@ function shiftHours(endTime: string, startTime: string): number {
 export default function ShiftListItem({
   id,
   date,
-  platform,
+  platforms,
   startTime,
   endTime,
   amountEarned,
@@ -83,11 +83,16 @@ export default function ShiftListItem({
         </div>
       </div>
       <div className="min-w-0 flex-1">
-        <span
-          className={`mb-1 inline-block rounded-sm px-2 py-0.5 text-[11px] font-semibold tracking-wide uppercase ${(PLATFORM_BADGE as Record<string, string>)[platform]}`}
-        >
-          {(PLATFORM_LABELS as Record<string, string>)[platform]}
-        </span>
+        <div className="mb-1 flex flex-wrap gap-1">
+          {platforms.map((platform) => (
+            <span
+              key={platform}
+              className={`inline-block rounded-sm px-2 py-0.5 text-[11px] font-semibold tracking-wide uppercase ${(PLATFORM_BADGE as Record<string, string>)[platform]}`}
+            >
+              {(PLATFORM_LABELS as Record<string, string>)[platform]}
+            </span>
+          ))}
+        </div>
         <div className="text-[13px] leading-relaxed text-text-secondary">
           {formatTime(startTime)} &ndash; {formatTime(endTime)} &middot;{" "}
           {tripsCompleted} trips &middot; {formatDistance(distanceKm, distanceUnit)}

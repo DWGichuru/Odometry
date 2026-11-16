@@ -2,50 +2,37 @@ import { NextRequest } from 'next/server';
 import { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, handleApiRequest, ApiError, badRequest, readJsonObject } from '@/lib/api-auth';
+import { parseEarningsField } from '@/lib/api-input';
 import { hasAccess } from '@/lib/subscription';
 import { buildShift, isValid, validateShiftEntry } from '@/lib/shift-entry';
-import type { ShiftFormData } from '@/lib/shift-entry';
+import type { EarningLineInput, ShiftFormData } from '@/lib/shift-entry';
 import { convertOdometerFieldsToKm } from '@/lib/units';
-import { EntrySource } from '@/types/shift';
+import { EntrySource, Platform, type EarningLine } from '@/types/shift';
 import { alertOnFailure } from '@/lib/alert';
 import { buildShiftListWhere, encodeCursor, parseShiftListQuery } from '@/lib/shift-list-query';
+import { EARNINGS_INCLUDE, writeShiftEarnings } from '@/lib/shift-earnings';
+import { toApiShift, type ApiShift } from '@/lib/api-shift';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface ShiftData {
   id?: unknown;
   date: string;
-  platform: string;
+  platform?: string;
   startTime: string;
   endTime: string;
-  amountEarned: string | number;
-  tripsCompleted: string | number;
+  amountEarned?: string | number;
+  tripsCompleted?: string | number;
   odoMode?: 'odometer' | 'distance';
   startOdometer?: string | number;
   distance?: string | number;
   endOdometer?: string | number;
 }
 
-interface Shift {
-  id: string;
-  userId: string;
-  date: string;
-  platform: string;
-  startTime: string;
-  endTime: string;
-  amountEarned: number;
-  tripsCompleted: number;
-  startOdometer: number;
-  endOdometer: number;
-  distanceKm: number;
-  entrySource: string;
-  createdAt: string;
-  updatedAt: string;
-}
 
 async function handleListShifts(
   req: NextRequest,
-): Promise<{ shifts: Shift[]; nextCursor: string | null }> {
+): Promise<{ shifts: ApiShift[]; nextCursor: string | null }> {
   const userId = await requireAuth(req);
   const query = parseShiftListQuery(req.nextUrl.searchParams);
   const { limit } = query;
@@ -63,28 +50,14 @@ async function handleListShifts(
   const rows = await prisma.shift.findMany({
     where: buildShiftListWhere(userId, query),
     orderBy: [{ date: 'desc' }, { startTime: 'desc' }, { id: 'desc' }],
+    include: EARNINGS_INCLUDE,
     ...(limit !== null && { take: limit + 1 }),
   });
   const hasMore = limit !== null && rows.length > limit;
   const shifts = hasMore ? rows.slice(0, limit) : rows;
 
   return {
-    shifts: shifts.map((shift) => ({
-      id: shift.id,
-      userId: shift.userId,
-      date: shift.date.toISOString().split('T')[0],
-      platform: shift.platform,
-      startTime: shift.startTime.toISOString(),
-      endTime: shift.endTime.toISOString(),
-      amountEarned: shift.amountEarned,
-      tripsCompleted: shift.tripsCompleted,
-      startOdometer: shift.startOdometer,
-      endOdometer: shift.endOdometer,
-      distanceKm: shift.distanceKm,
-      entrySource: shift.entrySource,
-      createdAt: shift.createdAt.toISOString(),
-      updatedAt: shift.updatedAt.toISOString(),
-    })),
+    shifts: shifts.map(toApiShift),
     nextCursor: hasMore ? encodeCursor(shifts[shifts.length - 1]) : null,
   };
 }
@@ -107,10 +80,24 @@ async function findRetriedShift(id: string, userId: string): Promise<{ shiftId: 
   return { shiftId: id };
 }
 
+function toLineInput({ platform, amountEarned, tripsCompleted }: EarningLine): EarningLineInput {
+  return { platform, amountEarned: String(amountEarned), tripsCompleted: String(tripsCompleted) };
+}
+
+function legacyLine(shiftData: ShiftData): EarningLineInput {
+  return {
+    platform: (shiftData.platform ?? '') as Platform,
+    amountEarned: String(shiftData.amountEarned ?? ''),
+    tripsCompleted: String(shiftData.tripsCompleted ?? ''),
+  };
+}
+
 async function handleCreateShift(req: NextRequest): Promise<{ shiftId: string }> {
   const userId = await requireAuth(req);
-  const shiftData = (await readJsonObject(req)) as unknown as ShiftData;
+  const body = await readJsonObject(req);
+  const shiftData = body as unknown as ShiftData;
   const clientId = parseClientShiftId(shiftData.id);
+  const earnings = parseEarningsField(body);
 
   // Check subscription access
   const [subscription, user] = await Promise.all([
@@ -130,11 +117,9 @@ async function handleCreateShift(req: NextRequest): Promise<{ shiftId: string }>
   // Build form data for validation
   const formData: ShiftFormData = {
     date: String(shiftData.date ?? ''),
-    platform: (shiftData.platform ?? '') as ShiftFormData['platform'],
+    lines: earnings ? earnings.map(toLineInput) : [legacyLine(shiftData)],
     startTime: String(shiftData.startTime ?? ''),
     endTime: String(shiftData.endTime ?? ''),
-    amountEarned: String(shiftData.amountEarned ?? ''),
-    tripsCompleted: String(shiftData.tripsCompleted ?? ''),
     odoMode: (shiftData.odoMode ?? 'odometer') as ShiftFormData['odoMode'],
     ...convertOdometerFieldsToKm(
       {
@@ -161,21 +146,22 @@ async function handleCreateShift(req: NextRequest): Promise<{ shiftId: string }>
   const shift = buildShift(formData, userId, EntrySource.MANUAL);
 
   try {
-    const created = await prisma.shift.create({
-      data: {
-        id: clientId ?? shift.id,
-        userId: shift.userId,
-        date: new Date(`${shift.date}T00:00:00`),
-        platform: shift.platform,
-        startTime: new Date(shift.startTime),
-        endTime: new Date(shift.endTime),
-        amountEarned: shift.amountEarned,
-        tripsCompleted: shift.tripsCompleted,
-        startOdometer: shift.startOdometer,
-        endOdometer: shift.endOdometer,
-        distanceKm: shift.distanceKm,
-        entrySource: shift.entrySource,
-      },
+    const created = await prisma.$transaction(async (tx) => {
+      const row = await tx.shift.create({
+        data: {
+          id: clientId ?? shift.id,
+          userId: shift.userId,
+          date: new Date(`${shift.date}T00:00:00`),
+          startTime: new Date(shift.startTime),
+          endTime: new Date(shift.endTime),
+          startOdometer: shift.startOdometer,
+          endOdometer: shift.endOdometer,
+          distanceKm: shift.distanceKm,
+          entrySource: shift.entrySource,
+        },
+      });
+      await writeShiftEarnings(tx, row.id, shift.earnings);
+      return row;
     });
 
     return { shiftId: created.id };

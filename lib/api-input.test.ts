@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { parseSessionShiftFields, requireNumber, requireTimeZone } from "@/lib/api-input";
+import {
+  parseEarningsField,
+  parseSessionShiftFields,
+  requireNumber,
+  requireTimeZone,
+} from "@/lib/api-input";
 
 describe("requireNumber", () => {
   it("returns finite numbers", () => {
@@ -55,5 +60,33 @@ describe("requireTimeZone", () => {
 
   it.each([undefined, null, "", "Mars/Olympus", -300])("rejects %s", (value) => {
     expect(() => requireTimeZone({ timeZone: value })).toThrow("timeZone must be an IANA time zone");
+  });
+});
+
+describe("parseEarningsField", () => {
+  const uber = { platform: "UBER", amountEarned: 80, tripsCompleted: 5 };
+
+  it("returns null when the body uses the legacy fields", () => {
+    expect(parseEarningsField({ platform: "UBER", amountEarned: 10 })).toBeNull();
+    expect(parseEarningsField({ earnings: null })).toBeNull();
+  });
+
+  it("returns the parsed lines", () => {
+    const lyft = { platform: "LYFT", amountEarned: 0, tripsCompleted: 0 };
+    expect(parseEarningsField({ earnings: [uber, lyft] })).toEqual([uber, lyft]);
+  });
+
+  it.each([
+    ["legacy fields alongside", { earnings: [uber], tripsCompleted: 5 }, "not both"],
+    ["a non-array", { earnings: uber }, "earnings must be an array"],
+    ["a non-object line", { earnings: ["UBER"] }, "earnings[0] must be an object"],
+    ["a missing platform", { earnings: [{ amountEarned: 1, tripsCompleted: 1 }] }, "earnings[0] needs"],
+    ["an unknown platform", { earnings: [{ ...uber, platform: "BOLT" }] }, "earnings[0].platform"],
+    ["negative earnings", { earnings: [{ ...uber, amountEarned: -1 }] }, "earnings[0].amountEarned"],
+    ["fractional trips", { earnings: [{ ...uber, tripsCompleted: 1.5 }] }, "earnings[0].tripsCompleted"],
+    ["four lines", { earnings: [uber, uber, uber, uber] }, "at most 3"],
+    ["a repeated platform", { earnings: [uber, uber] }, "UBER is listed more than once"],
+  ])("rejects %s", (_label, body, message) => {
+    expect(() => parseEarningsField(body)).toThrow(message);
   });
 });

@@ -3,30 +3,44 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Platform, EntrySource } from "@/types/shift";
-import { PLATFORM_LABELS } from "@/lib/platform";
+import { EntrySource } from "@/types/shift";
 import { extractShiftFromScreenshot } from "@/actions/import";
 import { createShift } from "@/actions/shifts";
 import { getProfilePreferences } from "@/actions/profile";
 import { currencySymbol } from "@/lib/currency";
-import type { ExtractedShiftFields } from "@/lib/extract-parser";
+import {
+  isValid,
+  mergeExtractedLine,
+  validateEarningLineInputs,
+  type EarningLineInput,
+  type ShiftEntryErrors,
+} from "@/lib/shift-entry";
+import EarningLinesEditor from "@/components/shifts/EarningLinesEditor";
+import { inputClasses, labelClasses } from "@/components/shifts/form-classes";
 
 type Step = "input" | "loading" | "review";
 
-const labelClasses = "mb-1.5 block text-xs font-medium text-muted";
-const inputClasses =
-  "w-full rounded-md border border-border bg-background px-3 py-2.5 text-[15px] tabular-nums focus:border-accent focus:ring-2 focus:ring-accent-muted focus:outline-none";
+interface ShiftTimes {
+  date: string;
+  startTime: string;
+  endTime: string;
+}
+
+const EMPTY_TIMES: ShiftTimes = { date: "", startTime: "", endTime: "" };
 
 export default function ImportPage() {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const addInputRef = useRef<HTMLInputElement>(null);
 
   const [step, setStep] = useState<Step>("input");
   const [file, setFile] = useState<File | null>(null);
   const [fileName, setFileName] = useState("");
   const [extractError, setExtractError] = useState(false);
 
-  const [reviewData, setReviewData] = useState<ExtractedShiftFields>(defaultFields());
+  const [reviewData, setReviewData] = useState<ShiftTimes>(EMPTY_TIMES);
+  const [lines, setLines] = useState<EarningLineInput[]>([]);
+  const [lineErrors, setLineErrors] = useState<ShiftEntryErrors>({});
   const [startOdo, setStartOdo] = useState("");
   const [endOdo, setEndOdo] = useState("");
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -44,18 +58,6 @@ export default function ImportPage() {
   const distanceLabel = distanceUnit === "MI" ? "mi" : "km";
   const moneySymbol = currencySymbol(currency);
 
-  function defaultFields(): ExtractedShiftFields {
-    return {
-      date: "",
-      platform: Platform.UBER,
-      startTime: "",
-      endTime: "",
-      amountEarned: 0,
-      tripsCompleted: 0,
-      endOdometer: 0,
-    };
-  }
-
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
     if (!f) return;
@@ -69,13 +71,24 @@ export default function ImportPage() {
 
   async function handleExtract(e: FormEvent) {
     e.preventDefault();
-    if (!file) return;
+    if (file) await readScreenshot(file);
+  }
 
+  function handleAddScreenshot(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    // Cleared so picking the same file again still fires a change.
+    e.target.value = "";
+    if (f) readScreenshot(f);
+  }
+
+  // Every screenshot adds or replaces one platform line; shift-level fields are
+  // taken from the first screenshot that shows them and never overwritten.
+  async function readScreenshot(screenshot: File) {
     setExtractError(false);
     setStep("loading");
 
     const fd = new FormData();
-    fd.set("file", file);
+    fd.set("file", screenshot);
     fd.set("startOdometer", "");
 
     const result = await extractShiftFromScreenshot(fd);
@@ -85,44 +98,51 @@ export default function ImportPage() {
     }
 
     const fields = result.data;
-    setReviewData({
-      date: fields.date ?? "",
-      platform: fields.platform ?? Platform.UBER,
-      startTime: fields.startTime ?? "",
-      endTime: fields.endTime ?? "",
-      amountEarned: fields.amountEarned ?? 0,
-      tripsCompleted: fields.tripsCompleted ?? 0,
-      endOdometer: fields.endOdometer ?? 0,
-    });
-    setStartOdo(fields.startOdometer ?? "");
-    setEndOdo(
-      fields.endOdometer != null ? String(fields.endOdometer) : "",
+    setLines((current) => mergeExtractedLine(current, fields));
+    setLineErrors({});
+    setReviewData((current) => ({
+      date: current.date || fields.date || "",
+      startTime: current.startTime || fields.startTime || "",
+      endTime: current.endTime || fields.endTime || "",
+    }));
+    setStartOdo((current) => current || (fields.startOdometer ?? ""));
+    setEndOdo((current) =>
+      current || (fields.endOdometer != null ? String(fields.endOdometer) : ""),
     );
     setStep("review");
+  }
+
+  function startOver() {
+    setLines([]);
+    setLineErrors({});
+    setReviewData(EMPTY_TIMES);
+    setStartOdo("");
+    setEndOdo("");
+    setStep("input");
   }
 
   async function handleSave(e: FormEvent) {
     e.preventDefault();
     setSaveError(null);
 
-    if (
-      !reviewData.date ||
-      !reviewData.platform ||
-      reviewData.amountEarned == null ||
-      !startOdo ||
-      !endOdo
-    ) {
-      setSaveError("Please fill in date, platform, earnings, start odometer, and end odometer.");
+    const errors = validateEarningLineInputs(lines);
+    setLineErrors(errors);
+    if (!isValid(errors)) return;
+
+    if (!reviewData.date || !startOdo || !endOdo) {
+      setSaveError("Please fill in date, start odometer, and end odometer.");
       return;
     }
 
     const fd = new FormData();
     fd.set("date", reviewData.date);
-    fd.set("platform", reviewData.platform);
-    fd.set("startTime", reviewData.startTime || "");
-    fd.set("endTime", reviewData.endTime || "");
-    fd.set("amountEarned", String(reviewData.amountEarned ?? 0));
-    fd.set("tripsCompleted", String(reviewData.tripsCompleted ?? 0));
+    for (const line of lines) {
+      fd.append("platform", line.platform);
+      fd.append("amountEarned", line.amountEarned);
+      fd.append("tripsCompleted", line.tripsCompleted);
+    }
+    fd.set("startTime", reviewData.startTime);
+    fd.set("endTime", reviewData.endTime);
     fd.set("odoMode", "odometer");
     fd.set("startOdometer", startOdo);
     fd.set("distance", "");
@@ -256,7 +276,7 @@ export default function ImportPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    setStep("input");
+                    setStep(lines.length > 0 ? "review" : "input");
                     setExtractError(false);
                   }}
                   className="mt-1 w-full cursor-pointer rounded-md bg-accent py-3 font-semibold text-accent-ink transition-opacity hover:opacity-90"
@@ -304,28 +324,22 @@ export default function ImportPage() {
               />
             </div>
 
-            <fieldset>
-              <legend className={labelClasses}>Platform</legend>
-              <div className="flex gap-1 rounded-md bg-surface-raised p-1">
-                {Object.values(Platform).map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() =>
-                      setReviewData({ ...reviewData, platform: p })
-                    }
-                    aria-pressed={reviewData.platform === p}
-                    className={`flex-1 cursor-pointer rounded-sm py-2 text-[13px] font-semibold transition-colors ${
-                      reviewData.platform === p
-                        ? "bg-surface shadow-sm"
-                        : "text-muted hover:text-text-secondary"
-                    }`}
-                  >
-                    {PLATFORM_LABELS[p]}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
+            <div>
+              <EarningLinesEditor
+                lines={lines}
+                errors={lineErrors}
+                moneySymbol={moneySymbol}
+                onChange={setLines}
+                onAdd={() => addInputRef.current?.click()}
+              />
+              <input
+                ref={addInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleAddScreenshot}
+                className="hidden"
+              />
+            </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -357,61 +371,6 @@ export default function ImportPage() {
                     setReviewData({
                       ...reviewData,
                       endTime: e.target.value,
-                    })
-                  }
-                  className={inputClasses}
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="review-amountEarned" className={labelClasses}>
-                  Amount earned
-                </label>
-                <div className="relative">
-                  <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[15px] text-muted">
-                    {moneySymbol}
-                  </span>
-                  <input
-                    id="review-amountEarned"
-                    inputMode="decimal"
-                    placeholder="0.00"
-                    value={
-                      reviewData.amountEarned
-                        ? String(reviewData.amountEarned)
-                        : ""
-                    }
-                    onChange={(e) =>
-                      setReviewData({
-                        ...reviewData,
-                        amountEarned: Number(e.target.value) || 0,
-                      })
-                    }
-                    className={`${inputClasses} pl-7`}
-                  />
-                </div>
-              </div>
-              <div>
-                <label
-                  htmlFor="review-tripsCompleted"
-                  className={labelClasses}
-                >
-                  Trips completed
-                </label>
-                <input
-                  id="review-tripsCompleted"
-                  inputMode="numeric"
-                  placeholder="0"
-                  value={
-                    reviewData.tripsCompleted
-                      ? String(reviewData.tripsCompleted)
-                      : ""
-                  }
-                  onChange={(e) =>
-                    setReviewData({
-                      ...reviewData,
-                      tripsCompleted: Number(e.target.value) || 0,
                     })
                   }
                   className={inputClasses}
@@ -466,7 +425,7 @@ export default function ImportPage() {
             <div className="flex gap-2.5">
               <button
                 type="button"
-                onClick={() => setStep("input")}
+                onClick={startOver}
                 className="flex flex-1 cursor-pointer items-center justify-center rounded-md bg-surface-raised py-3 font-semibold text-text-secondary transition-opacity hover:opacity-85"
               >
                 Back

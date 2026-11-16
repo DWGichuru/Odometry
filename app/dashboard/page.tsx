@@ -3,10 +3,12 @@ import ShiftListItem from "@/components/shifts/ShiftListItem";
 import {
   PLATFORM_FILL,
   PLATFORM_LABELS,
+  platformsLabel,
 } from "@/lib/platform";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { EARNINGS_INCLUDE } from "@/lib/shift-earnings";
 import { NoticeBanner } from "@/components/billing/NoticeBanner";
 import InstallBanner from "@/components/dashboard/InstallBanner";
 import LiveBanner from "@/components/dashboard/LiveBanner";
@@ -110,11 +112,13 @@ export default async function DashboardPage({
       date: { gte: monday, lte: sunday },
     },
     orderBy: { date: "desc" },
+    include: EARNINGS_INCLUDE,
   });
 
   const shifts = dbShifts.map((s) => ({
     ...s,
     date: s.date.toISOString().slice(0, 10),
+    platforms: s.earnings.map((e) => e.platform),
     startTime: s.startTime.toISOString(),
     endTime: s.endTime.toISOString(),
     createdAt: s.createdAt.toISOString(),
@@ -157,10 +161,10 @@ export default async function DashboardPage({
     .at(-1) ?? weekDays[0];
 
   const platformMap = new Map<string, number>();
-  for (const s of shifts) {
+  for (const line of shifts.flatMap((s) => s.earnings)) {
     platformMap.set(
-      s.platform,
-      (platformMap.get(s.platform) ?? 0) + s.amountEarned,
+      line.platform,
+      (platformMap.get(line.platform) ?? 0) + line.amountEarned,
     );
   }
   const platformTotals: { platform: string; earned: number }[] = [
@@ -235,7 +239,7 @@ export default async function DashboardPage({
                   <span className="block text-[10px] font-medium text-muted">
                     {DAY_LETTERS[i]}
                     {shift
-                      ? ` · ${PLATFORM_LABELS[shift.platform]}`
+                      ? ` · ${platformsLabel(shift.platforms)}`
                       : ""}
                   </span>
                 </span>
@@ -364,7 +368,7 @@ export default async function DashboardPage({
               key={shift.id}
               id={shift.id}
               date={shift.date}
-              platform={shift.platform}
+              platforms={shift.platforms}
               startTime={shift.startTime}
               endTime={shift.endTime}
               amountEarned={shift.amountEarned}

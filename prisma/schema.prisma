@@ -87,11 +87,11 @@ model Shift {
   id             String      @id @default(cuid())
   userId         String
   date           DateTime    @db.Date
-  platform       Platform
   startTime      DateTime
   endTime        DateTime
-  amountEarned   Float
-  tripsCompleted Int
+  // Totals of the earnings lines, written only by writeShiftEarnings.
+  amountEarned   Float       @default(0)
+  tripsCompleted Int         @default(0)
   startOdometer  Float
   endOdometer    Float
   distanceKm     Float
@@ -99,9 +99,22 @@ model Shift {
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  earnings ShiftEarning[]
 
   @@index([userId, date, startTime])
+}
+
+model ShiftEarning {
+  id             String   @id @default(cuid())
+  shiftId        String
+  platform       Platform
+  amountEarned   Float
+  tripsCompleted Int
+
+  shift Shift @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+
+  @@unique([shiftId, platform])
 }
 
 model ShiftSession {

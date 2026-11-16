@@ -1,4 +1,6 @@
 import { kmToMiles } from "./units";
+import { PLATFORM_LABELS, platformsLabel } from "./platform";
+import { Platform } from "@/types/shift";
 
 export interface ResolvedPeriod {
   start: Date;
@@ -29,7 +31,7 @@ export interface ShiftInput {
 
 export interface CsvShiftInput {
   date: string | Date;
-  platform: string;
+  earnings: { platform: string; amountEarned: number; tripsCompleted: number }[];
   startTime: string | Date;
   endTime: string | Date;
   amountEarned: number;
@@ -194,9 +196,12 @@ export function summarizeShifts(shifts: ShiftInput[]): ExportSummary {
   };
 }
 
+const PLATFORMS = Object.values(Platform);
+
+// Per-platform columns go last so the positions of the original columns don't move.
 const CSV_HEADERS = [
   "Date",
-  "Platform",
+  "Platforms",
   "Start Time",
   "End Time",
   "Hours",
@@ -206,7 +211,20 @@ const CSV_HEADERS = [
   "Distance",
   "Distance Unit",
   "Entry Source",
+  ...PLATFORMS.flatMap((p) => [
+    `${PLATFORM_LABELS[p]} Earned`,
+    `${PLATFORM_LABELS[p]} Trips`,
+  ]),
 ];
+
+function perPlatformFields(earnings: CsvShiftInput["earnings"]): string[] {
+  return PLATFORMS.flatMap((p) => {
+    const line = earnings.find((e) => e.platform === p);
+    return line
+      ? [line.amountEarned.toFixed(2), String(line.tripsCompleted)]
+      : ["", ""];
+  });
+}
 
 export function shiftsToCsv(
   shifts: CsvShiftInput[],
@@ -222,7 +240,7 @@ export function shiftsToCsv(
 
     const fields = [
       formatCsvDate(s.date),
-      s.platform,
+      platformsLabel(s.earnings.map((e) => e.platform)),
       formatCsvDateTime(s.startTime),
       formatCsvDateTime(s.endTime),
       hours.toFixed(2),
@@ -232,6 +250,7 @@ export function shiftsToCsv(
       distance.toFixed(1),
       distanceUnit,
       s.entrySource,
+      ...perPlatformFields(s.earnings),
     ];
 
     rows.push(fields.map(escapeCsvField).join(","));

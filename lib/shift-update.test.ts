@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { mergeShiftUpdate, type StoredShift } from "@/lib/shift-update";
+import { changesLegacyEarnings, mergeShiftUpdate, type StoredShift } from "@/lib/shift-update";
+import { Platform } from "@/types/shift";
 import { KM_PER_MILE } from "@/lib/units";
 
 const existing: StoredShift = {
   date: new Date("2026-10-30T00:00:00.000Z"),
-  platform: "UBER",
+  earnings: [{ platform: "UBER", amountEarned: 120, tripsCompleted: 8 }],
   startTime: new Date("2026-10-30T17:00:00.000Z"),
   endTime: new Date("2026-10-30T21:30:00.000Z"),
-  amountEarned: 120,
-  tripsCompleted: 8,
   startOdometer: 1000,
   endOdometer: 1080.5,
 };
@@ -19,7 +18,7 @@ describe("mergeShiftUpdate - omitted fields", () => {
     expect(formData.startOdometer).toBe("1000");
     expect(formData.endOdometer).toBe("1080.5");
     expect(formData.distance).toBe("");
-    expect(formData.amountEarned).toBe("50");
+    expect(formData.lines).toEqual([{ platform: "UBER", amountEarned: "50", tripsCompleted: "8" }]);
   });
 
   it("falls back to stored times as UTC HH:MM", () => {
@@ -93,11 +92,9 @@ describe("mergeShiftUpdate - sent fields", () => {
     );
     expect(formData).toMatchObject({
       date: "2026-10-29",
-      platform: "LYFT",
+      lines: [{ platform: "LYFT", amountEarned: "99.5", tripsCompleted: "6" }],
       startTime: "08:00",
       endTime: "12:15",
-      amountEarned: "99.5",
-      tripsCompleted: "6",
       odoMode: "odometer",
       distance: "",
     });
@@ -115,5 +112,52 @@ describe("mergeShiftUpdate - sent fields", () => {
     expect(formData.odoMode).toBe("distance");
     expect(Number(formData.distance)).toBeCloseTo(10 * KM_PER_MILE, 6);
     expect(formData.endOdometer).toBe("1080.5");
+  });
+});
+
+const multiLine: StoredShift = {
+  ...existing,
+  earnings: [
+    { platform: "UBER", amountEarned: 80, tripsCompleted: 5 },
+    { platform: "LYFT", amountEarned: 40.5, tripsCompleted: 3 },
+  ],
+};
+
+describe("mergeShiftUpdate - earnings lines", () => {
+  it("keeps every stored line of a multi-line shift on a legacy edit", () => {
+    const { formData } = mergeShiftUpdate({ endTime: "23:00", platform: "UBER" }, multiLine, "KM");
+    expect(formData.lines).toEqual([
+      { platform: "UBER", amountEarned: "80", tripsCompleted: "5" },
+      { platform: "LYFT", amountEarned: "40.5", tripsCompleted: "3" },
+    ]);
+  });
+
+  it("replaces the lines with a sent earnings array", () => {
+    const { formData } = mergeShiftUpdate(
+      { earnings: [{ platform: Platform.DOORDASH, amountEarned: 22, tripsCompleted: 4 }] },
+      multiLine,
+      "KM",
+    );
+    expect(formData.lines).toEqual([{ platform: "DOORDASH", amountEarned: "22", tripsCompleted: "4" }]);
+  });
+});
+
+describe("changesLegacyEarnings", () => {
+  it("is false when the legacy fields echo the primary platform and totals", () => {
+    expect(
+      changesLegacyEarnings({ platform: "UBER", amountEarned: 120.5, tripsCompleted: 8 }, multiLine.earnings),
+    ).toBe(false);
+  });
+
+  it("is false when no legacy earnings field is sent", () => {
+    expect(changesLegacyEarnings({ endTime: "23:00" }, multiLine.earnings)).toBe(false);
+  });
+
+  it.each([
+    ["platform", { platform: "LYFT" }],
+    ["amount", { amountEarned: 100 }],
+    ["trips", { tripsCompleted: "9" }],
+  ])("is true when the %s changes", (_label, body) => {
+    expect(changesLegacyEarnings(body, multiLine.earnings)).toBe(true);
   });
 });

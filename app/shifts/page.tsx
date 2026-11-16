@@ -1,6 +1,7 @@
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { EARNINGS_INCLUDE } from "@/lib/shift-earnings";
 import ShiftListItem from "@/components/shifts/ShiftListItem";
 import { NoticeBanner } from "@/components/billing/NoticeBanner";
 import Link from "next/link";
@@ -37,11 +38,13 @@ export default async function ShiftsPage() {
   const dbShifts = await prisma.shift.findMany({
     where: { userId: session.user.id },
     orderBy: { date: "desc" },
+    include: EARNINGS_INCLUDE,
   });
 
   const shifts = dbShifts.map((s) => ({
     ...s,
     date: s.date.toISOString().slice(0, 10),
+    platforms: s.earnings.map((e) => e.platform),
     startTime: s.startTime.toISOString(),
     endTime: s.endTime.toISOString(),
     createdAt: s.createdAt.toISOString(),
@@ -109,7 +112,7 @@ export default async function ShiftsPage() {
               key={shift.id}
               id={shift.id}
               date={shift.date}
-              platform={shift.platform}
+              platforms={shift.platforms}
               startTime={shift.startTime}
               endTime={shift.endTime}
               amountEarned={shift.amountEarned}

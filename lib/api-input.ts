@@ -1,7 +1,8 @@
 import { badRequest } from "@/lib/api-auth";
 import type { SessionShiftFields } from "@/lib/services/shift-session";
+import { validateEarningLines } from "@/lib/shift-earnings";
 import { DATE_PATTERN, isCalendarDate, isValidTimeZone } from "@/lib/shift-time";
-import { Platform } from "@/types/shift";
+import { Platform, type EarningLine } from "@/types/shift";
 
 export function requireNumber(body: Record<string, unknown>, key: string): number {
   const value = body[key];
@@ -43,12 +44,46 @@ function optionalDate(value: unknown): string | null {
   return value;
 }
 
-function optionalPlatform(value: unknown): Platform | null {
+function optionalPlatform(value: unknown, key = "platform"): Platform | null {
   if (value === undefined || value === null) return null;
   if (typeof value !== "string" || !(Object.values(Platform) as string[]).includes(value)) {
-    throw badRequest(`platform must be one of ${Object.values(Platform).join(", ")}`);
+    throw badRequest(`${key} must be one of ${Object.values(Platform).join(", ")}`);
   }
   return value as Platform;
+}
+
+const LEGACY_EARNING_KEYS = ["platform", "amountEarned", "tripsCompleted"] as const;
+
+function parseEarningLine(item: unknown, index: number): EarningLine {
+  const key = `earnings[${index}]`;
+  if (typeof item !== "object" || item === null || Array.isArray(item)) {
+    throw badRequest(`${key} must be an object`);
+  }
+  const line = item as Record<string, unknown>;
+  const platform = optionalPlatform(line.platform, `${key}.platform`);
+  const amountEarned = optionalNonNegative(line.amountEarned, `${key}.amountEarned`, false);
+  const tripsCompleted = optionalNonNegative(line.tripsCompleted, `${key}.tripsCompleted`, true);
+  if (platform === null || amountEarned === null || tripsCompleted === null) {
+    throw badRequest(`${key} needs platform, amountEarned, and tripsCompleted`);
+  }
+  return { platform, amountEarned, tripsCompleted };
+}
+
+/**
+ * The body's `earnings[]`, or null when it uses the legacy single-platform fields
+ * (`platform`, `amountEarned`, `tripsCompleted`). Sending both is ambiguous, so it's rejected.
+ */
+export function parseEarningsField(body: Record<string, unknown>): EarningLine[] | null {
+  if (body.earnings === undefined || body.earnings === null) return null;
+  if (LEGACY_EARNING_KEYS.some((k) => body[k] !== undefined && body[k] !== null)) {
+    throw badRequest("Send earnings or platform/amountEarned/tripsCompleted, not both");
+  }
+  if (!Array.isArray(body.earnings)) throw badRequest("earnings must be an array");
+
+  const lines = body.earnings.map(parseEarningLine);
+  const errors = validateEarningLines(lines);
+  if (errors.length > 0) throw badRequest(errors.join(" "));
+  return lines;
 }
 
 export function parseSessionShiftFields(body: Record<string, unknown>): SessionShiftFields {

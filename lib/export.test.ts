@@ -33,7 +33,7 @@ function csvShift(
   const end = new Date(start.getTime() + 4 * 3_600_000);
   return {
     date: `${date}T00:00:00Z`,
-    platform: "UBER",
+    earnings: [{ platform: "UBER", amountEarned: 100, tripsCompleted: 5 }],
     startTime: start.toISOString(),
     endTime: end.toISOString(),
     amountEarned: 100,
@@ -295,7 +295,7 @@ describe("shiftsToCsv", () => {
     const lines = result.split("\n");
     expect(lines).toHaveLength(1);
     expect(lines[0]).toContain("Date");
-    expect(lines[0]).toContain("Platform");
+    expect(lines[0]).toContain("Platforms");
     expect(lines[0]).toContain("Amount Earned");
     expect(lines[0]).toContain("Distance");
     expect(lines[0]).toContain("Entry Source");
@@ -304,8 +304,8 @@ describe("shiftsToCsv", () => {
   it("produces one row per shift", () => {
     const result = shiftsToCsv(
       [
-        csvShift("2026-07-01", { platform: "UBER" }),
-        csvShift("2026-07-02", { platform: "LYFT" }),
+        csvShift("2026-07-01", { earnings: [{ platform: "UBER", amountEarned: 100, tripsCompleted: 5 }] }),
+        csvShift("2026-07-02", { earnings: [{ platform: "LYFT", amountEarned: 100, tripsCompleted: 5 }] }),
       ],
       "KM",
       "USD",
@@ -313,8 +313,8 @@ describe("shiftsToCsv", () => {
     const lines = result.split("\n");
     expect(lines).toHaveLength(3);
     expect(lines[0]).toContain("Date");
-    expect(lines[1]).toContain("UBER");
-    expect(lines[2]).toContain("LYFT");
+    expect(lines[1].split(",")[1]).toBe("Uber");
+    expect(lines[2].split(",")[1]).toBe("Lyft");
   });
 
   it("formats date as YYYY-MM-DD", () => {
@@ -360,34 +360,32 @@ describe("shiftsToCsv", () => {
   });
 
   it("escapes fields containing commas", () => {
-    const s = csvShift("2026-07-01", { platform: "UBER,EXTRA" as never });
+    const s = csvShift("2026-07-01", { earnings: [{ platform: "UBER,EXTRA", amountEarned: 100, tripsCompleted: 5 }] });
     const result = shiftsToCsv([s], "KM", "USD");
     const lines = result.split("\n");
     expect(lines[1]).toContain('"UBER,EXTRA"');
   });
 
   it("escapes fields containing double quotes", () => {
-    const s = csvShift("2026-07-01", {
-      platform: 'PLATFORM "X"' as never,
-    });
+    const s = csvShift("2026-07-01", { earnings: [{ platform: 'PLATFORM "X"', amountEarned: 100, tripsCompleted: 5 }] });
     const result = shiftsToCsv([s], "KM", "USD");
     const lines = result.split("\n");
     expect(lines[1]).toContain('"PLATFORM ""X"""');
   });
 
   it("quotes fields containing newlines", () => {
-    const s = csvShift("2026-07-01", { platform: "UBER\nLYFT" as never });
+    const s = csvShift("2026-07-01", { earnings: [{ platform: "UBER\nLYFT", amountEarned: 100, tripsCompleted: 5 }] });
     const result = shiftsToCsv([s], "KM", "USD");
     expect(result).toContain('"UBER\nLYFT"');
   });
 
-  it("includes all 11 columns in correct order", () => {
+  it("includes all 17 columns in correct order", () => {
     const result = shiftsToCsv([csvShift("2026-07-01")], "KM", "USD");
     const header = result.split("\n")[0];
     const cols = header.split(",");
     expect(cols).toEqual([
       "Date",
-      "Platform",
+      "Platforms",
       "Start Time",
       "End Time",
       "Hours",
@@ -397,6 +395,40 @@ describe("shiftsToCsv", () => {
       "Distance",
       "Distance Unit",
       "Entry Source",
+      "Uber Earned",
+      "Uber Trips",
+      "Lyft Earned",
+      "Lyft Trips",
+      "DoorDash Earned",
+      "DoorDash Trips",
     ]);
+  });
+
+  it("joins every platform of a multi-platform shift and splits its earnings and trips", () => {
+    const s = csvShift("2026-07-01", {
+      earnings: [
+        { platform: "UBER", amountEarned: 60, tripsCompleted: 5 },
+        { platform: "LYFT", amountEarned: 40.5, tripsCompleted: 3 },
+      ],
+      amountEarned: 100.5,
+      tripsCompleted: 8,
+    });
+    const values = shiftsToCsv([s], "KM", "USD").split("\n")[1].split(",");
+    expect(values[1]).toBe("Uber + Lyft");
+    expect(values[5]).toBe("100.50");
+    expect(values[7]).toBe("8");
+    expect(values.slice(11)).toEqual(["60.00", "5", "40.50", "3", "", ""]);
+  });
+
+  it("counts a multi-platform shift's hours and distance once", () => {
+    const s = csvShift("2026-07-01", {
+      earnings: [
+        { platform: "UBER", amountEarned: 60, tripsCompleted: 5 },
+        { platform: "DOORDASH", amountEarned: 40, tripsCompleted: 3 },
+      ],
+    });
+    const values = shiftsToCsv([s], "KM", "USD").split("\n")[1].split(",");
+    expect(Number(values[4])).toBeCloseTo(4);
+    expect(values[8]).toBe("40.0");
   });
 });

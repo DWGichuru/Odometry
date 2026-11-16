@@ -3,11 +3,17 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { hasAccess } from "@/lib/subscription";
-import { buildShift, isValid, validateShiftEntry } from "@/lib/shift-entry";
+import {
+  buildShift,
+  isValid,
+  linesFromFormData,
+  validateShiftEntry,
+} from "@/lib/shift-entry";
 import type { ShiftFormData } from "@/lib/shift-entry";
 import { convertOdometerFieldsToKm } from "@/lib/units";
 import { EntrySource } from "@/types/shift";
 import { alertOnFailure } from "@/lib/alert";
+import { writeShiftEarnings } from "@/lib/shift-earnings";
 
 async function checkAccess(): Promise<
   { error: string } | { userId: string; distanceUnit: "KM" | "MI" }
@@ -46,11 +52,9 @@ export async function createShift(
 
   const data: ShiftFormData = {
     date: (formData.get("date") as string) ?? "",
-    platform: (formData.get("platform") as ShiftFormData["platform"]) ?? "",
+    lines: linesFromFormData(formData),
     startTime: (formData.get("startTime") as string) ?? "",
     endTime: (formData.get("endTime") as string) ?? "",
-    amountEarned: (formData.get("amountEarned") as string) ?? "",
-    tripsCompleted: (formData.get("tripsCompleted") as string) ?? "",
     odoMode:
       (formData.get("odoMode") as ShiftFormData["odoMode"]) ?? "odometer",
     ...convertOdometerFieldsToKm(
@@ -71,21 +75,21 @@ export async function createShift(
   const shift = buildShift(data, userId, entrySource);
 
   try {
-    await prisma.shift.create({
-      data: {
-        id: shift.id,
-        userId: shift.userId,
-        date: new Date(`${shift.date}T00:00:00`),
-        platform: shift.platform,
-        startTime: new Date(shift.startTime),
-        endTime: new Date(shift.endTime),
-        amountEarned: shift.amountEarned,
-        tripsCompleted: shift.tripsCompleted,
-        startOdometer: shift.startOdometer,
-        endOdometer: shift.endOdometer,
-        distanceKm: shift.distanceKm,
-        entrySource: shift.entrySource,
-      },
+    await prisma.$transaction(async (tx) => {
+      await tx.shift.create({
+        data: {
+          id: shift.id,
+          userId: shift.userId,
+          date: new Date(`${shift.date}T00:00:00`),
+          startTime: new Date(shift.startTime),
+          endTime: new Date(shift.endTime),
+          startOdometer: shift.startOdometer,
+          endOdometer: shift.endOdometer,
+          distanceKm: shift.distanceKm,
+          entrySource: shift.entrySource,
+        },
+      });
+      await writeShiftEarnings(tx, shift.id, shift.earnings);
     });
   } catch (err) {
     await alertOnFailure("Failed to create shift", err);
@@ -114,11 +118,9 @@ export async function updateShift(
 
   const data: ShiftFormData = {
     date: (formData.get("date") as string) ?? "",
-    platform: (formData.get("platform") as ShiftFormData["platform"]) ?? "",
+    lines: linesFromFormData(formData),
     startTime: (formData.get("startTime") as string) ?? "",
     endTime: (formData.get("endTime") as string) ?? "",
-    amountEarned: (formData.get("amountEarned") as string) ?? "",
-    tripsCompleted: (formData.get("tripsCompleted") as string) ?? "",
     odoMode:
       (formData.get("odoMode") as ShiftFormData["odoMode"]) ?? "odometer",
     ...convertOdometerFieldsToKm(
@@ -139,19 +141,19 @@ export async function updateShift(
   const shift = buildShift(data, userId);
 
   try {
-    await prisma.shift.update({
-      where: { id: shiftId },
-      data: {
-        date: new Date(`${shift.date}T00:00:00`),
-        platform: shift.platform,
-        startTime: new Date(shift.startTime),
-        endTime: new Date(shift.endTime),
-        amountEarned: shift.amountEarned,
-        tripsCompleted: shift.tripsCompleted,
-        startOdometer: shift.startOdometer,
-        endOdometer: shift.endOdometer,
-        distanceKm: shift.distanceKm,
-      },
+    await prisma.$transaction(async (tx) => {
+      await tx.shift.update({
+        where: { id: shiftId },
+        data: {
+          date: new Date(`${shift.date}T00:00:00`),
+          startTime: new Date(shift.startTime),
+          endTime: new Date(shift.endTime),
+          startOdometer: shift.startOdometer,
+          endOdometer: shift.endOdometer,
+          distanceKm: shift.distanceKm,
+        },
+      });
+      await writeShiftEarnings(tx, shiftId, shift.earnings);
     });
   } catch (err) {
     await alertOnFailure("Failed to update shift", err);

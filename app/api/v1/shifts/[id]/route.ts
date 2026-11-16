@@ -1,59 +1,32 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, handleApiRequest, ApiError, badRequest, readJsonObject } from '@/lib/api-auth';
+import { parseEarningsField } from '@/lib/api-input';
 import { hasAccess } from '@/lib/subscription';
 import { buildShift, isValid, validateShiftEntry } from '@/lib/shift-entry';
-import { mergeShiftUpdate, type ShiftUpdateBody } from '@/lib/shift-update';
+import { changesLegacyEarnings, mergeShiftUpdate, type ShiftUpdateBody } from '@/lib/shift-update';
 import { alertOnFailure } from '@/lib/alert';
+import { EARNINGS_INCLUDE, writeShiftEarnings } from '@/lib/shift-earnings';
+import { toApiShift, type ApiShift } from '@/lib/api-shift';
 
-interface Shift {
-  id: string;
-  userId: string;
-  date: string;
-  platform: string;
-  startTime: string;
-  endTime: string;
-  amountEarned: number;
-  tripsCompleted: number;
-  startOdometer: number;
-  endOdometer: number;
-  distanceKm: number;
-  entrySource: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-async function handleGetShift(id: string, userId: string): Promise<Shift> {
+async function handleGetShift(id: string, userId: string): Promise<ApiShift> {
   const shift = await prisma.shift.findUnique({
     where: { id },
+    include: EARNINGS_INCLUDE,
   });
 
   if (!shift || shift.userId !== userId) {
     throw new ApiError('Shift not found', 404, 'SHIFT_NOT_FOUND');
   }
 
-  return {
-    id: shift.id,
-    userId: shift.userId,
-    date: shift.date.toISOString().split('T')[0],
-    platform: shift.platform,
-    startTime: shift.startTime.toISOString(),
-    endTime: shift.endTime.toISOString(),
-    amountEarned: shift.amountEarned,
-    tripsCompleted: shift.tripsCompleted,
-    startOdometer: shift.startOdometer,
-    endOdometer: shift.endOdometer,
-    distanceKm: shift.distanceKm,
-    entrySource: shift.entrySource,
-    createdAt: shift.createdAt.toISOString(),
-    updatedAt: shift.updatedAt.toISOString(),
-  };
+  return toApiShift(shift);
 }
 
-async function handleUpdateShift(id: string, userId: string, body: ShiftUpdateBody): Promise<Shift> {
+async function handleUpdateShift(id: string, userId: string, body: ShiftUpdateBody): Promise<ApiShift> {
   // Verify shift exists and belongs to user
   const existing = await prisma.shift.findUnique({
     where: { id },
+    include: EARNINGS_INCLUDE,
   });
 
   if (!existing || existing.userId !== userId) {
@@ -75,6 +48,15 @@ async function handleUpdateShift(id: string, userId: string, body: ShiftUpdateBo
 
   const distanceUnit = user?.distanceUnit ?? 'MI';
 
+  // Collapsing several lines into one legacy line would silently lose the breakdown.
+  if (!body.earnings && existing.earnings.length > 1 && changesLegacyEarnings(body, existing.earnings)) {
+    throw new ApiError(
+      'This shift has earnings from more than one platform. Update it with earnings[].',
+      409,
+      'MULTI_PLATFORM_SHIFT',
+    );
+  }
+
   const { formData, timesSent } = mergeShiftUpdate(body, existing, distanceUnit);
 
   // Validate
@@ -87,39 +69,24 @@ async function handleUpdateShift(id: string, userId: string, body: ShiftUpdateBo
   const shift = buildShift(formData, userId);
 
   try {
-    const updated = await prisma.shift.update({
-      where: { id },
-      data: {
-        date: new Date(`${shift.date}T00:00:00`),
-        platform: shift.platform,
-        // Rebuilding untouched times would rewrite odometer shifts' real instants
-        // as floating time and drop their seconds.
-        startTime: timesSent ? new Date(shift.startTime) : existing.startTime,
-        endTime: timesSent ? new Date(shift.endTime) : existing.endTime,
-        amountEarned: shift.amountEarned,
-        tripsCompleted: shift.tripsCompleted,
-        startOdometer: shift.startOdometer,
-        endOdometer: shift.endOdometer,
-        distanceKm: shift.distanceKm,
-      },
+    const updated = await prisma.$transaction(async (tx) => {
+      await tx.shift.update({
+        where: { id },
+        data: {
+          date: new Date(`${shift.date}T00:00:00`),
+          // Rebuilding untouched times would rewrite odometer shifts' real instants
+          // as floating time and drop their seconds.
+          startTime: timesSent ? new Date(shift.startTime) : existing.startTime,
+          endTime: timesSent ? new Date(shift.endTime) : existing.endTime,
+          startOdometer: shift.startOdometer,
+          endOdometer: shift.endOdometer,
+          distanceKm: shift.distanceKm,
+        },
+      });
+      return writeShiftEarnings(tx, id, shift.earnings);
     });
 
-    return {
-      id: updated.id,
-      userId: updated.userId,
-      date: updated.date.toISOString().split('T')[0],
-      platform: updated.platform,
-      startTime: updated.startTime.toISOString(),
-      endTime: updated.endTime.toISOString(),
-      amountEarned: updated.amountEarned,
-      tripsCompleted: updated.tripsCompleted,
-      startOdometer: updated.startOdometer,
-      endOdometer: updated.endOdometer,
-      distanceKm: updated.distanceKm,
-      entrySource: updated.entrySource,
-      createdAt: updated.createdAt.toISOString(),
-      updatedAt: updated.updatedAt.toISOString(),
-    };
+    return toApiShift(updated);
   } catch (err) {
     await alertOnFailure('Failed to update shift', err);
     throw new Error('Failed to update shift');
@@ -167,7 +134,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const userId = await requireAuth(req);
     const { id } = await params;
     const body = await readJsonObject(req);
-    return handleUpdateShift(id, userId, body as unknown as ShiftUpdateBody);
+    const earnings = parseEarningsField(body);
+    return handleUpdateShift(id, userId, { ...(body as ShiftUpdateBody), earnings });
   });
 }
 

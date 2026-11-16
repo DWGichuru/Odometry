@@ -12,7 +12,8 @@ const { mockPrisma } = vi.hoisted(() => ({
       updateMany: vi.fn(),
       deleteMany: vi.fn(),
     },
-    shift: { create: vi.fn() },
+    shift: { create: vi.fn(), update: vi.fn() },
+    shiftEarning: { deleteMany: vi.fn(), createMany: vi.fn() },
     insight: { count: vi.fn() },
     $transaction: vi.fn(),
     $executeRaw: vi.fn(),
@@ -31,8 +32,10 @@ import {
   createShiftFromSession,
   discardShiftSession,
   endShiftSession,
+  sessionInputFromLegacy,
   startShiftSession,
 } from "@/lib/services/shift-session";
+import { Platform } from "@/types/shift";
 import { generateTrendInsights } from "@/lib/services/insights";
 import {
   extractOdometerFromPhoto,
@@ -43,7 +46,7 @@ import { callOpenAIOdometerVision, callOpenAIVision } from "@/lib/openai";
 
 const ACTIVE = { status: "active", freeTrialEndsAt: new Date(0), isLifetimeFree: false };
 const EXPIRED = { status: "canceled", freeTrialEndsAt: new Date(0), isLifetimeFree: false };
-const NO_FIELDS = { date: null, platform: null, amountEarned: null, tripsCompleted: null };
+const NO_FIELDS = { date: null, lines: [{ platform: Platform.UBER, amountEarned: 0, tripsCompleted: 0 }] };
 const TZ = "America/Los_Angeles";
 
 const COMPLETED_SESSION = {
@@ -111,6 +114,14 @@ describe("createShiftFromSession", () => {
     expect(mockPrisma.shift.create).not.toHaveBeenCalled();
   });
 
+  it("VALIDATION_ERROR for invalid lines, without consuming the session", async () => {
+    const lines = [{ platform: Platform.LYFT, amountEarned: -1, tripsCompleted: 2 }];
+    expect(await createShiftFromSession("user-1", "s1", { date: null, lines }, TZ)).toMatchObject({
+      code: "VALIDATION_ERROR",
+    });
+    expect(mockPrisma.shiftSession.deleteMany).not.toHaveBeenCalled();
+  });
+
   it("alerts and rethrows when the shift create fails", async () => {
     const { alertOnFailure } = await import("@/lib/alert");
     mockPrisma.shiftSession.deleteMany.mockResolvedValue({ count: 1 });
@@ -118,6 +129,23 @@ describe("createShiftFromSession", () => {
 
     await expect(createShiftFromSession("user-1", "s1", NO_FIELDS, TZ)).rejects.toThrow("db down");
     expect(alertOnFailure).toHaveBeenCalledWith("Failed to create shift from session", expect.any(Error));
+  });
+});
+
+describe("sessionInputFromLegacy", () => {
+  it("turns the legacy single-platform fields into one line", () => {
+    expect(
+      sessionInputFromLegacy({ date: "2026-10-30", platform: Platform.LYFT, amountEarned: 52.5, tripsCompleted: 6 }),
+    ).toEqual({
+      date: "2026-10-30",
+      lines: [{ platform: Platform.LYFT, amountEarned: 52.5, tripsCompleted: 6 }],
+    });
+  });
+
+  it("defaults missing fields to Uber with zero earnings and trips", () => {
+    expect(
+      sessionInputFromLegacy({ date: null, platform: null, amountEarned: null, tripsCompleted: null }),
+    ).toEqual(NO_FIELDS);
   });
 });
 

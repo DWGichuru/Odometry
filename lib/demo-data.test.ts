@@ -63,7 +63,7 @@ describe.each(TODAYS)("buildDemoShifts(%s)", (today) => {
   });
 
   it("covers every platform and entry source", () => {
-    expect(new Set(shifts.map((s) => s.platform))).toEqual(new Set(Object.values(Platform)));
+    expect(new Set(shifts.flatMap((s) => s.earnings.map((l) => l.platform)))).toEqual(new Set(Object.values(Platform)));
     expect(new Set(shifts.map((s) => s.entrySource))).toEqual(new Set(Object.values(EntrySource)));
   });
 

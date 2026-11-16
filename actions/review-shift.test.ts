@@ -4,7 +4,8 @@ const { mockPrisma } = vi.hoisted(() => ({
   mockPrisma: {
     subscription: { findUnique: vi.fn() },
     shiftSession: { findUnique: vi.fn(), deleteMany: vi.fn() },
-    shift: { create: vi.fn() },
+    shift: { create: vi.fn(), update: vi.fn() },
+    shiftEarning: { deleteMany: vi.fn(), createMany: vi.fn() },
     $transaction: vi.fn(),
   },
 }));
@@ -24,7 +25,7 @@ vi.mock("@/auth", () => ({
 import { auth } from "@/auth";
 import { hasAccess } from "@/lib/subscription";
 import { createShiftFromSession } from "@/actions/review-shift";
-import { EntrySource } from "@/types/shift";
+import { EntrySource, Platform } from "@/types/shift";
 
 function mockAuth(userId: string | null) {
   vi.mocked(auth).mockResolvedValue(
@@ -32,17 +33,22 @@ function mockAuth(userId: string | null) {
   );
 }
 
-const baseExtracted = {
+const baseInput = {
   date: "2025-07-11",
-  platform: "UBER" as const,
-  startTime: null,
-  endTime: null,
-  amountEarned: 198.4,
-  tripsCompleted: 21,
-  endOdometer: null,
+  lines: [{ platform: Platform.UBER, amountEarned: 198.4, tripsCompleted: 21 }],
 };
 
 const TZ = "America/Los_Angeles";
+
+const COMPLETED = {
+  id: "session-1",
+  userId: "user-1",
+  startOdometer: 48231,
+  startedAt: new Date("2025-07-11T09:41:00Z"),
+  endOdometer: 48519,
+  endedAt: new Date("2025-07-11T16:07:00Z"),
+  status: "COMPLETED",
+};
 
 describe("createShiftFromSession", () => {
   beforeEach(() => {
@@ -74,66 +80,107 @@ describe("createShiftFromSession", () => {
       id: "shift-1",
     } as never);
 
-    const result = await createShiftFromSession("session-1", baseExtracted, TZ);
+    const result = await createShiftFromSession("session-1", baseInput, TZ);
 
     expect(result).toEqual({ success: true, shiftId: "shift-1" });
     expect(mockPrisma.shift.create).toHaveBeenCalledWith({
       data: {
         userId: "user-1",
         date: new Date("2025-07-11T00:00:00"),
-        platform: "UBER",
         startTime: new Date("2025-07-11T02:41:00Z"),
         endTime: new Date("2025-07-11T09:07:00Z"),
-        amountEarned: 198.4,
-        tripsCompleted: 21,
         startOdometer: 48231,
         endOdometer: 48519,
         distanceKm: 288,
         entrySource: EntrySource.ODOMETER,
       },
     });
-  });
-
-  it("falls back to defaults for missing extracted fields", async () => {
-    mockAuth("user-1");
-
-    vi.mocked(mockPrisma.shiftSession.findUnique).mockResolvedValue({
-      id: "session-1",
-      userId: "user-1",
-      startOdometer: 48231,
-      startedAt: new Date("2025-07-11T09:41:00Z"),
-      endOdometer: 48519,
-      endedAt: new Date("2025-07-11T16:07:00Z"),
-      status: "COMPLETED",
+    expect(mockPrisma.shiftEarning.createMany).toHaveBeenCalledWith({
+      data: [{ shiftId: "shift-1", platform: "UBER", amountEarned: 198.4, tripsCompleted: 21 }],
     });
-
-    vi.mocked(mockPrisma.shift.create).mockResolvedValue({
-      id: "shift-2",
-    } as never);
-
-    await createShiftFromSession("session-1", {
-      ...baseExtracted,
-      date: null,
-      platform: null,
-      amountEarned: null,
-      tripsCompleted: null,
-    }, TZ);
-
-    expect(mockPrisma.shift.create).toHaveBeenCalledWith(
+    expect(mockPrisma.shift.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({
-          platform: "UBER",
-          amountEarned: 0,
-          tripsCompleted: 0,
-        }),
+        where: { id: "shift-1" },
+        data: { amountEarned: 198.4, tripsCompleted: 21 },
       }),
     );
+  });
+
+  it("saves Uber and Lyft screenshots as one shift with two lines", async () => {
+    mockAuth("user-1");
+    mockPrisma.shiftSession.findUnique.mockResolvedValue(COMPLETED);
+    mockPrisma.shift.create.mockResolvedValue({ id: "shift-2" } as never);
+
+    const result = await createShiftFromSession(
+      "session-1",
+      {
+        date: "2025-07-11",
+        lines: [
+          { platform: Platform.UBER, amountEarned: 120.1, tripsCompleted: 12 },
+          { platform: Platform.LYFT, amountEarned: 78.3, tripsCompleted: 9 },
+        ],
+      },
+      TZ,
+    );
+
+    expect(result).toEqual({ success: true, shiftId: "shift-2" });
+    expect(mockPrisma.shift.create).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.shift.create.mock.calls[0][0].data).toMatchObject({
+      distanceKm: 288,
+      startOdometer: 48231,
+      endOdometer: 48519,
+    });
+    expect(mockPrisma.shiftEarning.createMany).toHaveBeenCalledWith({
+      data: [
+        { shiftId: "shift-2", platform: "UBER", amountEarned: 120.1, tripsCompleted: 12 },
+        { shiftId: "shift-2", platform: "LYFT", amountEarned: 78.3, tripsCompleted: 9 },
+      ],
+    });
+    expect(mockPrisma.shift.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { amountEarned: 198.4, tripsCompleted: 21 } }),
+    );
+  });
+
+  it("rejects a platform listed twice without consuming the session", async () => {
+    mockAuth("user-1");
+    mockPrisma.shiftSession.findUnique.mockResolvedValue(COMPLETED);
+
+    const result = await createShiftFromSession(
+      "session-1",
+      { date: null, lines: [baseInput.lines[0], baseInput.lines[0]] },
+      TZ,
+    );
+
+    expect(result).toEqual({ error: "UBER is listed more than once." });
+    expect(mockPrisma.shiftSession.deleteMany).not.toHaveBeenCalled();
+    expect(mockPrisma.shift.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects no lines without consuming the session", async () => {
+    mockAuth("user-1");
+
+    const result = await createShiftFromSession("session-1", { date: null, lines: [] }, TZ);
+
+    expect(result).toEqual({ error: "Add at least one platform." });
+    expect(mockPrisma.shiftSession.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["lines that are not a list", { date: null, lines: "UBER" }],
+    ["a date that is not a calendar date", { ...baseInput, date: "2025-13-40" }],
+  ])("rejects %s from the client", async (_label, input) => {
+    mockAuth("user-1");
+
+    const result = await createShiftFromSession("session-1", input as never, TZ);
+
+    expect(result).toEqual({ error: "Check the shift details and try again." });
+    expect(mockPrisma.shiftSession.findUnique).not.toHaveBeenCalled();
   });
 
   it("rejects unauthenticated calls", async () => {
     mockAuth(null);
 
-    const result = await createShiftFromSession("session-1", baseExtracted, TZ);
+    const result = await createShiftFromSession("session-1", baseInput, TZ);
 
     expect(result).toEqual({ error: "You must be signed in." });
     expect(mockPrisma.shift.create).not.toHaveBeenCalled();
@@ -143,7 +190,7 @@ describe("createShiftFromSession", () => {
     mockAuth("user-1");
     vi.mocked(hasAccess).mockReturnValue(false);
 
-    const result = await createShiftFromSession("session-1", baseExtracted, TZ);
+    const result = await createShiftFromSession("session-1", baseInput, TZ);
 
     expect(result).toEqual({
       error: "Your free trial has ended. Subscribe to continue.",
@@ -164,7 +211,7 @@ describe("createShiftFromSession", () => {
       status: "COMPLETED",
     });
 
-    const result = await createShiftFromSession("session-1", baseExtracted, TZ);
+    const result = await createShiftFromSession("session-1", baseInput, TZ);
 
     expect(result).toEqual({ error: "Session not found." });
     expect(mockPrisma.shift.create).not.toHaveBeenCalled();
@@ -183,7 +230,7 @@ describe("createShiftFromSession", () => {
       status: "OPEN",
     });
 
-    const result = await createShiftFromSession("session-1", baseExtracted, TZ);
+    const result = await createShiftFromSession("session-1", baseInput, TZ);
 
     expect(result).toEqual({ error: "Session is not completed." });
     expect(mockPrisma.shift.create).not.toHaveBeenCalled();

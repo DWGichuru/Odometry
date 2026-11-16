@@ -35,11 +35,13 @@ async function seed() {
         create: [
           {
             date: new Date("2025-07-08"),
-            platform: "UBER",
             startTime: new Date("2025-07-08T17:30:00"),
             endTime: new Date("2025-07-08T21:45:00"),
             amountEarned: 182.0,
             tripsCompleted: 14,
+            earnings: {
+              create: [{ platform: "UBER", amountEarned: 182.0, tripsCompleted: 14 }],
+            },
             startOdometer: 45128,
             endOdometer: 45256,
             distanceKm: 128,
@@ -47,11 +49,13 @@ async function seed() {
           },
           {
             date: new Date("2025-07-07"),
-            platform: "DOORDASH",
             startTime: new Date("2025-07-07T11:00:00"),
             endTime: new Date("2025-07-07T14:30:00"),
             amountEarned: 104.5,
             tripsCompleted: 12,
+            earnings: {
+              create: [{ platform: "DOORDASH", amountEarned: 104.5, tripsCompleted: 12 }],
+            },
             startOdometer: 45060,
             endOdometer: 45128,
             distanceKm: 68,
@@ -59,11 +63,13 @@ async function seed() {
           },
           {
             date: new Date("2025-07-06"),
-            platform: "LYFT",
             startTime: new Date("2025-07-06T18:00:00"),
             endTime: new Date("2025-07-06T23:30:00"),
             amountEarned: 186.0,
             tripsCompleted: 11,
+            earnings: {
+              create: [{ platform: "LYFT", amountEarned: 186.0, tripsCompleted: 11 }],
+            },
             startOdometer: 44914,
             endOdometer: 45060,
             distanceKm: 146,
