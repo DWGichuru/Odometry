@@ -25,6 +25,8 @@ vi.mock("@apple/app-store-server-library", async (importOriginal) => {
       return run();
     }
     async verifyAndDecodeTransaction(jws: string) {
+      const run = behaviour.get(`tx:${this.environment}`);
+      if (run) return run();
       return { decodedFrom: jws, environment: this.environment };
     }
     async verifyAndDecodeRenewalInfo(jws: string) {
@@ -38,6 +40,7 @@ import {
   AppleConfigError,
   AppleVerificationError,
   verifyNotification,
+  verifyTransaction,
 } from "@/lib/apple";
 
 const NOTIFICATION = {
@@ -176,5 +179,63 @@ describe("verifyNotification", () => {
     vi.stubEnv("APPLE_APP_ID", "app.odometry");
 
     await expect(verifyNotification("payload")).rejects.toThrow(AppleConfigError);
+  });
+});
+
+describe("verifyTransaction", () => {
+  const TX = { originalTransactionId: "1000", productId: "pro.monthly" };
+
+  it("accepts a Production transaction without trying Sandbox", async () => {
+    behaviour.set(`tx:${Environment.PRODUCTION}`, () => TX);
+
+    const result = await verifyTransaction("tx.jws");
+
+    expect(result).toEqual({ transaction: TX, environment: Environment.PRODUCTION });
+    expect(constructed).toHaveLength(1);
+  });
+
+  it("falls back to Sandbox on a wrong-environment failure", async () => {
+    behaviour.set(
+      `tx:${Environment.PRODUCTION}`,
+      rejectWith(VerificationStatus.INVALID_ENVIRONMENT),
+    );
+    behaviour.set(`tx:${Environment.SANDBOX}`, () => TX);
+
+    const result = await verifyTransaction("tx.jws");
+
+    expect(result.environment).toBe(Environment.SANDBOX);
+    expect(constructed).toHaveLength(2);
+  });
+
+  it("rejects a bad signature as non-retryable without trying Sandbox", async () => {
+    behaviour.set(
+      `tx:${Environment.PRODUCTION}`,
+      rejectWith(VerificationStatus.VERIFICATION_FAILURE),
+    );
+
+    const err = await verifyTransaction("tx.jws").catch((e) => e);
+
+    expect(err).toBeInstanceOf(AppleVerificationError);
+    expect(err.retryable).toBe(false);
+    expect(constructed).toHaveLength(1);
+  });
+
+  it("flags a revocation-check outage as retryable", async () => {
+    behaviour.set(
+      `tx:${Environment.PRODUCTION}`,
+      rejectWith(VerificationStatus.RETRYABLE_VERIFICATION_FAILURE),
+    );
+
+    const err = await verifyTransaction("tx.jws").catch((e) => e);
+
+    expect(err).toBeInstanceOf(AppleVerificationError);
+    expect(err.retryable).toBe(true);
+  });
+
+  it("throws a config error when env vars are missing", async () => {
+    vi.stubEnv("APPLE_BUNDLE_ID", "");
+
+    await expect(verifyTransaction("tx.jws")).rejects.toThrow(AppleConfigError);
+    expect(constructed).toHaveLength(0);
   });
 });

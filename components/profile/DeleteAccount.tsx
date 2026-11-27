@@ -12,9 +12,10 @@ const inputClasses =
 
 interface DeleteAccountProps {
   hasPassword: boolean;
+  hasAppleSubscription: boolean;
 }
 
-export default function DeleteAccount({ hasPassword }: DeleteAccountProps) {
+export default function DeleteAccount({ hasPassword, hasAppleSubscription }: DeleteAccountProps) {
   const [open, setOpen] = useState(false);
   const [confirmText, setConfirmText] = useState("");
   const [password, setPassword] = useState("");
@@ -60,9 +61,16 @@ export default function DeleteAccount({ hasPassword }: DeleteAccountProps) {
         <h2 className="text-[15px] font-bold text-danger">Delete account</h2>
         <p className="mt-1 text-[13px] text-muted">
           This permanently deletes your account, every shift, and your insights, and
-          cancels any subscription. It cannot be undone.
+          cancels any subscription billed on the web. It cannot be undone.
         </p>
       </div>
+
+      {hasAppleSubscription && (
+        <p className="rounded-sm border border-warning-muted bg-warning-muted px-3 py-2.5 text-[13px] font-medium text-warning">
+          Deleting your account does not cancel your App Store subscription. Cancel it first in
+          Settings &gt; Apple ID &gt; Subscriptions, or Apple will keep charging you.
+        </p>
+      )}
 
       <div>
         <label htmlFor="delete-confirm" className={labelClasses}>

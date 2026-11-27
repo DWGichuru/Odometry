@@ -48,6 +48,7 @@ export default async function ProfilePage() {
           status: true,
           freeTrialEndsAt: true,
           isLifetimeFree: true,
+          provider: true,
         },
       },
     },
@@ -96,6 +97,7 @@ export default async function ProfilePage() {
                   ? "Lifetime Free"
                   : BADGE_LABELS[sub.status] ?? sub.status,
                 trialDaysRemaining,
+                viaAppStore: sub.provider === "APPLE",
               }
             : null
         }
@@ -139,7 +141,10 @@ export default async function ProfilePage() {
         </button>
       </form>
 
-      <DeleteAccount hasPassword={user.credential !== null} />
+      <DeleteAccount
+        hasPassword={user.credential !== null}
+        hasAppleSubscription={sub?.provider === "APPLE" && sub.status !== "canceled"}
+      />
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { alertOnFailure } from "@/lib/alert";
 import { fail, type ServiceFailure } from "@/lib/services/result";
 
 const BILLING_UNAVAILABLE = "Could not open billing. Try again.";
+const MANAGED_BY_APPLE = "Your subscription is managed in the App Store.";
 
 export interface BillingUser {
   id: string;
@@ -22,8 +23,18 @@ export async function createCheckoutUrl(
 ): Promise<{ success: true; data: { url: string } } | ServiceFailure> {
   const sub = await prisma.subscription.findUnique({
     where: { userId: user.id },
-    select: { stripeCustomerId: true, stripeSubscriptionId: true, status: true },
+    select: {
+      stripeCustomerId: true,
+      stripeSubscriptionId: true,
+      status: true,
+      provider: true,
+    },
   });
+
+  // A lapsed Apple subscription may resubscribe on the web; a live one would double-bill.
+  if (sub?.provider === "APPLE" && sub.status !== "canceled") {
+    return fail("CONFLICT", MANAGED_BY_APPLE);
+  }
 
   if (sub?.stripeSubscriptionId && sub.status !== "canceled") {
     return fail("CONFLICT", "You already have a subscription.");
@@ -73,8 +84,12 @@ export async function createPortalUrl(
 ): Promise<{ success: true; data: { url: string } } | ServiceFailure> {
   const sub = await prisma.subscription.findUnique({
     where: { userId },
-    select: { stripeCustomerId: true },
+    select: { stripeCustomerId: true, provider: true },
   });
+
+  if (sub?.provider === "APPLE") {
+    return fail("CONFLICT", MANAGED_BY_APPLE);
+  }
 
   if (!sub?.stripeCustomerId) {
     return fail("NOT_FOUND", "No billing account found. Please subscribe first.");

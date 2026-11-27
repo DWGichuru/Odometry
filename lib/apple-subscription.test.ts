@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   mapAppleNotification,
+  mapAppleTransaction,
   type AppleTransactionInfo,
 } from "@/lib/apple-subscription";
 
@@ -129,5 +130,51 @@ describe("mapAppleNotification", () => {
     const update = map("REFUND", undefined, tx({ expiresDate: undefined }));
     expect(update?.status).toBe("canceled");
     expect(update?.currentPeriodEnd).toBeUndefined();
+  });
+});
+
+describe("mapAppleTransaction", () => {
+  const BEFORE_EXPIRY = new Date(EXPIRES - 60_000);
+  const AFTER_EXPIRY = new Date(EXPIRES + 60_000);
+
+  function mapTx(transaction: AppleTransactionInfo, now = BEFORE_EXPIRY) {
+    return mapAppleTransaction({ transaction, productId: PRODUCT, now });
+  }
+
+  it("maps an unexpired transaction to active and takes ownership", () => {
+    expect(mapTx(tx())).toEqual({
+      status: "active",
+      currentPeriodEnd: new Date(EXPIRES),
+      originalTransactionId: "2000000123456789",
+      takesOwnership: true,
+    });
+  });
+
+  it("maps an expired transaction to canceled without ownership", () => {
+    const update = mapTx(tx(), AFTER_EXPIRY);
+    expect(update?.status).toBe("canceled");
+    expect(update?.takesOwnership).toBe(false);
+    expect(update?.currentPeriodEnd).toEqual(new Date(EXPIRES));
+  });
+
+  it("maps a revoked transaction to canceled even before expiry", () => {
+    const update = mapTx(tx({ revocationDate: EXPIRES - 3_600_000 }));
+    expect(update?.status).toBe("canceled");
+    expect(update?.takesOwnership).toBe(false);
+  });
+
+  it("treats a missing expiresDate as expired", () => {
+    const update = mapTx(tx({ expiresDate: undefined }));
+    expect(update?.status).toBe("canceled");
+    expect(update?.takesOwnership).toBe(false);
+    expect(update?.currentPeriodEnd).toBeUndefined();
+  });
+
+  it("returns null for a different product", () => {
+    expect(mapTx(tx({ productId: "other.product" }))).toBeNull();
+  });
+
+  it("returns null for a missing product", () => {
+    expect(mapTx(tx({ productId: undefined }))).toBeNull();
   });
 });

@@ -9,6 +9,9 @@ export interface AppleTransactionInfo {
   /** 1 = introductory offer. */
   offerType?: number;
   offerDiscountType?: string;
+  /** Milliseconds since the epoch; set when Apple refunded or revoked the purchase. */
+  revocationDate?: number;
+  appAccountToken?: string;
 }
 
 export interface AppleNotificationInput {
@@ -69,5 +72,37 @@ export function mapAppleNotification(
       tx.expiresDate !== undefined ? new Date(tx.expiresDate) : undefined,
     originalTransactionId: tx.originalTransactionId,
     takesOwnership: input.notificationType === "SUBSCRIBED",
+  };
+}
+
+export interface AppleTransactionInput {
+  transaction: AppleTransactionInfo;
+  /** The Pro product ID; transactions for any other product are ignored. */
+  productId: string;
+  now: Date;
+}
+
+/**
+ * Maps a client-pushed transaction to a Subscription update, or null for another product.
+ * Only a live transaction takes ownership, so a stale or expired push can never pull a
+ * Stripe-backed row over to Apple.
+ */
+export function mapAppleTransaction(
+  input: AppleTransactionInput,
+): AppleStatusUpdate | null {
+  const tx = input.transaction;
+  if (tx.productId !== input.productId) return null;
+
+  const live =
+    tx.revocationDate === undefined &&
+    tx.expiresDate !== undefined &&
+    tx.expiresDate > input.now.getTime();
+
+  return {
+    status: live ? "active" : "canceled",
+    currentPeriodEnd:
+      tx.expiresDate !== undefined ? new Date(tx.expiresDate) : undefined,
+    originalTransactionId: tx.originalTransactionId,
+    takesOwnership: live,
   };
 }

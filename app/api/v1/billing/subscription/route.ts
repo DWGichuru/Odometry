@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { ApiError, handleApiRequest, requireAuth } from "@/lib/api-auth";
-import { hasAccess } from "@/lib/subscription";
+import { toSubscriptionResponse } from "@/lib/api-subscription";
 
 export async function GET(req: NextRequest) {
   return handleApiRequest(async () => {
@@ -10,15 +10,6 @@ export async function GET(req: NextRequest) {
     if (!sub) {
       throw new ApiError("Subscription not found", 404, "NOT_FOUND");
     }
-
-    return {
-      hasAccess: hasAccess(sub),
-      status: sub.status,
-      freeTrialEndsAt: sub.freeTrialEndsAt.toISOString(),
-      currentPeriodEnd: sub.currentPeriodEnd?.toISOString() ?? null,
-      isLifetimeFree: sub.isLifetimeFree,
-      provider: sub.provider,
-      appAccountToken: sub.appAccountToken,
-    };
+    return toSubscriptionResponse(sub);
   });
 }

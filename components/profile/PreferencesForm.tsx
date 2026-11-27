@@ -11,6 +11,7 @@ interface PlanInfo {
   status: "trialing" | "active" | "past_due" | "canceled";
   label: string;
   trialDaysRemaining: number;
+  viaAppStore: boolean;
 }
 
 interface PreferencesFormProps {
@@ -73,6 +74,9 @@ export default function PreferencesForm({
                   <span className="text-[12px] font-medium text-muted">
                     {plan.trialDaysRemaining}d left
                   </span>
+                )}
+                {plan.viaAppStore && (
+                  <span className="text-[12px] font-medium text-muted">via App Store</span>
                 )}
               </>
             ) : (

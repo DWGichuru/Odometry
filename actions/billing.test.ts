@@ -42,7 +42,7 @@ import {
   createPortalSession,
   customerExists,
 } from "@/lib/stripe";
-import { checkoutAction } from "@/actions/billing";
+import { checkoutAction, portalAction } from "@/actions/billing";
 import { createCheckoutUrl, createPortalUrl } from "@/lib/services/billing";
 
 function mockAuth(userId: string | null) {
@@ -239,5 +239,71 @@ describe("billing service failures", () => {
     vi.mocked(createCheckoutSession).mockRejectedValue(new Error("Stripe is down"));
 
     await expect(checkoutAction()).rejects.toThrow("Could not open billing. Try again.");
+  });
+});
+
+describe("App Store-backed subscriptions", () => {
+  const user = { id: "user-1", email: "driver@example.com", name: "Driver" };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(customerExists).mockResolvedValue(true);
+    vi.mocked(createCheckoutSession).mockResolvedValue({
+      url: "https://checkout.stripe.com/session_apple",
+    } as never);
+    vi.mocked(createPortalSession).mockResolvedValue({
+      url: "https://billing.stripe.com/portal_1",
+    } as never);
+  });
+
+  function stored(provider: "APPLE" | "STRIPE" | null, status: string) {
+    vi.mocked(mockPrisma.subscription.findUnique).mockResolvedValue({
+      stripeCustomerId: "cus_1",
+      stripeSubscriptionId: provider === "STRIPE" ? "sub_1" : null,
+      status,
+      provider,
+    });
+  }
+
+  it.each(["active", "past_due"])("refuses checkout for an Apple %s row", async (status) => {
+    stored("APPLE", status);
+
+    expect(await createCheckoutUrl(user)).toEqual({
+      code: "CONFLICT",
+      error: "Your subscription is managed in the App Store.",
+    });
+    expect(createCheckoutSession).not.toHaveBeenCalled();
+  });
+
+  it("allows checkout once the Apple subscription is canceled", async () => {
+    stored("APPLE", "canceled");
+
+    expect(await createCheckoutUrl(user)).toEqual({
+      success: true,
+      data: { url: "https://checkout.stripe.com/session_apple" },
+    });
+  });
+
+  it("refuses the Stripe portal for an Apple row, even with a stored customer", async () => {
+    stored("APPLE", "canceled");
+
+    expect(await createPortalUrl("user-1")).toMatchObject({ code: "CONFLICT" });
+    expect(createPortalSession).not.toHaveBeenCalled();
+  });
+
+  it("sends the web portal action back to billing for an Apple row", async () => {
+    mockAuth("user-1");
+    stored("APPLE", "active");
+
+    await expect(portalAction()).rejects.toThrow("REDIRECT:/billing");
+  });
+
+  it("still opens the portal for a Stripe row", async () => {
+    stored("STRIPE", "active");
+
+    expect(await createPortalUrl("user-1")).toEqual({
+      success: true,
+      data: { url: "https://billing.stripe.com/portal_1" },
+    });
   });
 });

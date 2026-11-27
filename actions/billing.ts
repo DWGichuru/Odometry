@@ -34,6 +34,9 @@ export async function portalAction(
 
   const result = await createPortalUrl(session.user.id);
   if ("error" in result) {
+    if (result.code === "CONFLICT") {
+      redirect("/billing");
+    }
     throw new Error(result.error);
   }
 

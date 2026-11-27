@@ -4,6 +4,7 @@ import { PlanCard } from "@/components/billing/PlanCard";
 import { StatusCard, StatusRow } from "@/components/billing/StatusCard";
 import { StatusBadge } from "@/components/billing/StatusBadge";
 import { NoticeBanner, LockIcon, ArrowIcon } from "@/components/billing/NoticeBanner";
+import { AppStoreNote } from "@/components/billing/AppStoreNote";
 import { checkoutAction, portalAction } from "@/actions/billing";
 import Link from "next/link";
 
@@ -55,6 +56,7 @@ export default async function BillingPage() {
       stripeSubscriptionId: true,
       stripeCustomerId: true,
       currentPeriodEnd: true,
+      provider: true,
     },
   });
 
@@ -67,6 +69,8 @@ export default async function BillingPage() {
   const isPastDue = sub?.status === "past_due";
   const isCanceled = sub?.status === "canceled";
   const isLifetime = sub?.isLifetimeFree;
+  const isApple = sub?.provider === "APPLE";
+  const appStoreRow = isApple && <StatusRow label="Billed through">App Store</StatusRow>;
   const hasNoAccess = !sub || (!isLifetime && !isTrialing && !isActive);
 
   return (
@@ -142,24 +146,33 @@ export default async function BillingPage() {
             {sub?.currentPeriodEnd && (
               <StatusRow label="Renews">{formatDate(sub.currentPeriodEnd)}</StatusRow>
             )}
+            {appStoreRow}
           </StatusCard>
 
-          <form action={portalAction}>
-            <button type="submit" className="flex items-center justify-center gap-2 w-full py-3.5 px-4 rounded-xl bg-surface text-text-secondary text-[15px] font-bold border border-border transition-[filter] duration-150 ease-out hover:brightness-105 cursor-pointer">
-              Manage subscription
-            </button>
-          </form>
+          {isApple ? (
+            <AppStoreNote />
+          ) : (
+            <>
+              <form action={portalAction}>
+                <button type="submit" className="flex items-center justify-center gap-2 w-full py-3.5 px-4 rounded-xl bg-surface text-text-secondary text-[15px] font-bold border border-border transition-[filter] duration-150 ease-out hover:brightness-105 cursor-pointer">
+                  Manage subscription
+                </button>
+              </form>
 
-          <p className="mt-2.5 text-center text-xs text-faint">
-            Update payment, view invoices, or cancel in the Stripe portal.
-          </p>
+              <p className="mt-2.5 text-center text-xs text-faint">
+                Update payment, view invoices, or cancel in the Stripe portal.
+              </p>
+            </>
+          )}
         </>
       )}
 
       {isPastDue && (
         <>
           <NoticeBanner variant="danger" title="Payment failed">
-            We couldn&apos;t charge your card. Update your payment method to restore access.
+            {isApple
+              ? "The App Store couldn't renew your subscription. Update your payment method in your Apple ID settings to restore access."
+              : "We couldn't charge your card. Update your payment method to restore access."}
           </NoticeBanner>
 
           <StatusCard>
@@ -170,13 +183,18 @@ export default async function BillingPage() {
             {sub?.currentPeriodEnd && (
               <StatusRow label="Last attempt">{formatDate(sub.currentPeriodEnd)}</StatusRow>
             )}
+            {appStoreRow}
           </StatusCard>
 
-          <form action={portalAction}>
-            <button type="submit" className="flex items-center justify-center gap-2 w-full py-3.5 px-4 rounded-xl bg-accent text-accent-ink text-[15px] font-bold border border-transparent transition-[filter] duration-150 ease-out hover:brightness-105 cursor-pointer">
-              Update payment method
-            </button>
-          </form>
+          {isApple ? (
+            <AppStoreNote />
+          ) : (
+            <form action={portalAction}>
+              <button type="submit" className="flex items-center justify-center gap-2 w-full py-3.5 px-4 rounded-xl bg-accent text-accent-ink text-[15px] font-bold border border-transparent transition-[filter] duration-150 ease-out hover:brightness-105 cursor-pointer">
+                Update payment method
+              </button>
+            </form>
+          )}
         </>
       )}
 
@@ -195,6 +213,7 @@ export default async function BillingPage() {
             {sub?.currentPeriodEnd && (
               <StatusRow label="Access until">{formatDate(sub.currentPeriodEnd)}</StatusRow>
             )}
+            {appStoreRow}
           </StatusCard>
 
           <form action={checkoutAction}>
@@ -205,7 +224,7 @@ export default async function BillingPage() {
         </>
       )}
 
-      {hasNoAccess && !isCanceled && !isLifetime && (
+      {hasNoAccess && !isCanceled && !isLifetime && !(isApple && isPastDue) && (
         <>
           <NoticeBanner variant="danger" title="Your free trial has ended" icon={<LockIcon />}>
             Subscribe to Pro to unlock the dashboard and keep logging shifts.
