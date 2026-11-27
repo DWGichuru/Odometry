@@ -8,6 +8,11 @@ type SubStatus = "trialing" | "active" | "past_due" | "canceled";
 
 const VALID_STATUSES = new Set<string>(["trialing", "active", "past_due", "canceled"]);
 
+// Prisma's `not` excludes NULL, so a plain `provider: { not: "APPLE" }` would skip trial-only rows.
+const NOT_APPLE_OWNED = {
+  OR: [{ provider: null }, { provider: "STRIPE" as const }],
+};
+
 function mapStripeStatus(stripeStatus: string): SubStatus {
   if (VALID_STATUSES.has(stripeStatus)) return stripeStatus as SubStatus;
   return "past_due";
@@ -26,7 +31,7 @@ async function syncSubscription(subscription: Stripe.Subscription) {
   const periodEnd = subscriptionPeriodEnd(subscription);
 
   await prisma.subscription.updateMany({
-    where: { stripeSubscriptionId: subscription.id },
+    where: { stripeSubscriptionId: subscription.id, ...NOT_APPLE_OWNED },
     data: { status, currentPeriodEnd: toDate(periodEnd) },
   });
 }
@@ -70,6 +75,7 @@ export async function POST(request: NextRequest) {
           await prisma.subscription.updateMany({
             where: { stripeCustomerId: customerId },
             data: {
+              provider: "STRIPE",
               stripeSubscriptionId: subscriptionId,
               status: mapStripeStatus(subscription.status),
               currentPeriodEnd: toDate(subscriptionPeriodEnd(subscription)),
@@ -88,7 +94,7 @@ export async function POST(request: NextRequest) {
       case "customer.subscription.deleted": {
         const sub = event.data.object;
         await prisma.subscription.updateMany({
-          where: { stripeSubscriptionId: sub.id },
+          where: { stripeSubscriptionId: sub.id, ...NOT_APPLE_OWNED },
           data: { status: "canceled" },
         });
         break;
@@ -109,7 +115,7 @@ export async function POST(request: NextRequest) {
               ? parent.subscription
               : parent.subscription.id;
           await prisma.subscription.updateMany({
-            where: { stripeSubscriptionId: subscriptionId },
+            where: { stripeSubscriptionId: subscriptionId, ...NOT_APPLE_OWNED },
             data: { status },
           });
         }

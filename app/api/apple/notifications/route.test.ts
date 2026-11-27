@@ -1,0 +1,222 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+
+const { mockVerify, mockFindUnique, mockUpdateMany, mockAlert } = vi.hoisted(() => ({
+  mockVerify: vi.fn(),
+  mockFindUnique: vi.fn(),
+  mockUpdateMany: vi.fn(),
+  mockAlert: vi.fn(),
+}));
+
+vi.mock("@/lib/apple", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/apple")>()),
+  verifyNotification: mockVerify,
+}));
+vi.mock("@/lib/prisma", () => ({
+  prisma: { subscription: { findUnique: mockFindUnique, updateMany: mockUpdateMany } },
+}));
+vi.mock("@/lib/alert", () => ({ alertOnFailure: mockAlert }));
+
+import { POST } from "@/app/api/apple/notifications/route";
+import { AppleVerificationError } from "@/lib/apple";
+
+const PRODUCT = "app.odometry.pro.monthly";
+const TOKEN = "6f1c2a9e-3b7d-4e2a-9c1f-0a5b8d7e4c21";
+const SIGNED_AT = Date.UTC(2026, 10, 27, 12);
+const EXPIRES = Date.UTC(2026, 11, 27, 12);
+
+function verified(notificationType: string, overrides: Record<string, unknown> = {}) {
+  return {
+    notification: { notificationType, signedDate: SIGNED_AT },
+    transaction: {
+      originalTransactionId: "otx-1",
+      appAccountToken: TOKEN,
+      productId: PRODUCT,
+      expiresDate: EXPIRES,
+      ...overrides,
+    },
+    environment: "Sandbox",
+  };
+}
+
+function row(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "sub-1",
+    provider: "APPLE",
+    status: "active",
+    stripeSubscriptionId: null,
+    appleLastEventAt: null,
+    ...overrides,
+  };
+}
+
+function post(body: unknown = { signedPayload: "jws" }) {
+  return POST(
+    new NextRequest("http://localhost/api/apple/notifications", {
+      method: "POST",
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    }),
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  process.env.APPLE_PRODUCT_ID = PRODUCT;
+  mockUpdateMany.mockResolvedValue({ count: 1 });
+});
+
+describe("POST /api/apple/notifications", () => {
+  it("links a first SUBSCRIBED by appAccountToken and takes ownership", async () => {
+    mockVerify.mockResolvedValue(verified("SUBSCRIBED"));
+    mockFindUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(row({ provider: null }));
+
+    const res = await post();
+
+    expect(res.status).toBe(200);
+    expect(mockFindUnique).toHaveBeenNthCalledWith(2, { where: { appAccountToken: TOKEN } });
+    const { where, data } = mockUpdateMany.mock.calls[0][0];
+    expect(where.provider).toBeUndefined();
+    expect(data).toMatchObject({
+      status: "active",
+      provider: "APPLE",
+      appleOriginalTransactionId: "otx-1",
+      appleEnvironment: "Sandbox",
+      currentPeriodEnd: new Date(EXPIRES),
+      appleLastEventAt: new Date(SIGNED_AT),
+    });
+    expect(mockAlert).not.toHaveBeenCalled();
+  });
+
+  it("applies a renewal found by originalTransactionId, scoped to Apple ownership", async () => {
+    mockVerify.mockResolvedValue(verified("DID_RENEW"));
+    mockFindUnique.mockResolvedValueOnce(row({ status: "past_due" }));
+
+    expect((await post()).status).toBe(200);
+    expect(mockFindUnique).toHaveBeenCalledWith({
+      where: { appleOriginalTransactionId: "otx-1" },
+    });
+    const { where, data } = mockUpdateMany.mock.calls[0][0];
+    expect(where.provider).toBe("APPLE");
+    expect(data.status).toBe("active");
+    expect(data.provider).toBeUndefined();
+  });
+
+  it("sets canceled on EXPIRED", async () => {
+    mockVerify.mockResolvedValue(verified("EXPIRED"));
+    mockFindUnique.mockResolvedValueOnce(row());
+
+    expect((await post()).status).toBe(200);
+    expect(mockUpdateMany.mock.calls[0][0].data.status).toBe("canceled");
+  });
+
+  it("skips an event older than the last applied one", async () => {
+    mockVerify.mockResolvedValue(verified("EXPIRED"));
+    mockFindUnique.mockResolvedValueOnce(row({ appleLastEventAt: new Date(SIGNED_AT + 1000) }));
+
+    expect((await post()).status).toBe(200);
+    expect(mockUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it("does not let a non-subscribe event write to a Stripe-owned row", async () => {
+    mockVerify.mockResolvedValue(verified("EXPIRED"));
+    mockFindUnique.mockResolvedValueOnce(row({ provider: "STRIPE" }));
+
+    expect((await post()).status).toBe(200);
+    expect(mockUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it("takes over a live Stripe row on SUBSCRIBED and alerts the owner", async () => {
+    mockVerify.mockResolvedValue(verified("SUBSCRIBED"));
+    mockFindUnique.mockResolvedValueOnce(
+      row({ provider: "STRIPE", stripeSubscriptionId: "sub_stripe" }),
+    );
+
+    expect((await post()).status).toBe(200);
+    expect(mockUpdateMany.mock.calls[0][0].data.provider).toBe("APPLE");
+    expect(mockAlert).toHaveBeenCalledWith(
+      expect.stringContaining("live Stripe subscription"),
+      expect.any(Error),
+    );
+  });
+
+  it("returns 200 with an alert for an unknown user", async () => {
+    mockVerify.mockResolvedValue(verified("DID_RENEW"));
+    mockFindUnique.mockResolvedValue(null);
+
+    expect((await post()).status).toBe(200);
+    expect(mockUpdateMany).not.toHaveBeenCalled();
+    expect(mockAlert).toHaveBeenCalledWith(
+      expect.stringContaining("unknown user"),
+      expect.any(Error),
+    );
+  });
+
+  it("never queries with a malformed appAccountToken", async () => {
+    mockVerify.mockResolvedValue(verified("SUBSCRIBED", { appAccountToken: "not-a-uuid" }));
+    mockFindUnique.mockResolvedValue(null);
+
+    expect((await post()).status).toBe(200);
+    expect(mockFindUnique).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns 400 for a bad signature", async () => {
+    mockVerify.mockRejectedValue(new AppleVerificationError(undefined, false));
+
+    expect((await post()).status).toBe(400);
+    expect(mockFindUnique).not.toHaveBeenCalled();
+  });
+
+  it("returns 500 when revocation could not be checked, so Apple retries", async () => {
+    mockVerify.mockRejectedValue(new AppleVerificationError(undefined, true));
+
+    expect((await post()).status).toBe(500);
+  });
+
+  it.each([
+    ["malformed JSON", "{"],
+    ["a missing signedPayload", {}],
+  ])("returns 400 for %s", async (_label, body) => {
+    expect((await post(body)).status).toBe(400);
+    expect(mockVerify).not.toHaveBeenCalled();
+  });
+
+  it("returns 500 with an alert on a DB error", async () => {
+    mockVerify.mockResolvedValue(verified("DID_RENEW"));
+    mockFindUnique.mockResolvedValueOnce(row());
+    mockUpdateMany.mockRejectedValue(new Error("connection lost"));
+
+    expect((await post()).status).toBe(500);
+    expect(mockAlert).toHaveBeenCalledWith(
+      "Apple notification processing failed",
+      expect.any(Error),
+    );
+  });
+
+  it("returns 200 when the transaction is already linked to another account", async () => {
+    mockVerify.mockResolvedValue(verified("SUBSCRIBED"));
+    mockFindUnique.mockResolvedValueOnce(null).mockResolvedValueOnce(row({ provider: null }));
+    mockUpdateMany.mockRejectedValue(Object.assign(new Error("unique"), { code: "P2002" }));
+
+    expect((await post()).status).toBe(200);
+    expect(mockAlert).toHaveBeenCalled();
+  });
+
+  it("acknowledges a TEST notification without touching the DB", async () => {
+    mockVerify.mockResolvedValue({
+      notification: { notificationType: "TEST", signedDate: SIGNED_AT },
+      environment: "Production",
+    });
+
+    expect((await post()).status).toBe(200);
+    expect(mockFindUnique).not.toHaveBeenCalled();
+  });
+
+  it("ignores a transaction for another product", async () => {
+    mockVerify.mockResolvedValue(verified("DID_RENEW", { productId: "other" }));
+
+    expect((await post()).status).toBe(200);
+    expect(mockFindUnique).not.toHaveBeenCalled();
+  });
+});

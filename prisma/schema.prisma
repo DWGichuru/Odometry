@@ -32,6 +32,11 @@ enum SubscriptionStatus {
   canceled
 }
 
+enum BillingProvider {
+  STRIPE
+  APPLE
+}
+
 enum DistanceUnit {
   KM
   MI
@@ -77,6 +82,13 @@ model Subscription {
   status               SubscriptionStatus @default(trialing)
   currentPeriodEnd     DateTime?
   isLifetimeFree       Boolean            @default(false)
+  // Who currently backs `status`; null means app-side trial only.
+  provider                   BillingProvider?
+  appAccountToken            String           @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  appleOriginalTransactionId String?          @unique
+  appleEnvironment           String?
+  // signedDate of the last applied notification, to skip out-of-order retries.
+  appleLastEventAt           DateTime?
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
 

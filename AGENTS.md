@@ -46,8 +46,8 @@ Required for Vercel production deployment (set in Settings > Environment Variabl
 | `DATABASE_URL` | Prisma Accelerate connection string |
 | `DIRECT_URL` | Direct PostgreSQL connection (for `prisma migrate deploy`) |
 | `AUTH_SECRET` | NextAuth secret (`openssl rand -base64 32`) |
-| `AUTH_URL` | Production URL, e.g. `https://odometry.vercel.app` |
-| `NEXT_PUBLIC_URL` | Production URL including scheme, e.g. `https://odometry.vercel.app` -- used to build absolute links for Stripe checkout/portal redirects and transactional emails. Must include `http://` or `https://`. |
+| `AUTH_URL` | Production URL, e.g. `https://odometry.app` |
+| `NEXT_PUBLIC_URL` | Production URL including scheme, e.g. `https://odometry.app` -- used to build absolute links for Stripe checkout/portal redirects and transactional emails. Must include `http://` or `https://`. |
 | `OPENAI_API_KEY` | OpenAI API key (vision model for screenshot/odometer extraction) |
 | `STRIPE_SECRET_KEY` | Stripe secret key |
 | `STRIPE_WEBHOOK_SECRET` | Stripe webhook signing secret |
@@ -55,7 +55,12 @@ Required for Vercel production deployment (set in Settings > Environment Variabl
 | `RESEND_API_KEY` | Resend API key for sending transactional emails |
 | `JWT_SECRET` | Signs `/api/v1` access tokens for the iOS app (`openssl rand -base64 32`, at least 32 chars). The API returns 500 if it is missing. |
 | `JWT_REFRESH_SECRET` | Signs `/api/v1` refresh tokens; must differ from `JWT_SECRET` |
+| `APPLE_BUNDLE_ID` | iOS bundle ID the App Store notification verifier checks |
+| `APPLE_APP_ID` | Numeric App Apple ID (App Store Connect > App Information), required to verify Production notifications |
+| `APPLE_PRODUCT_ID` | The monthly Pro product ID; App Store notifications for other products are ignored |
 
 Third-party dashboard URLs to update with the production domain:
 
 - Stripe Dashboard: `https://<domain>/api/stripe`
+- App Store Connect (App Information > App Store Server Notifications, Version 2, set
+  both the Production and Sandbox URL fields): `https://<domain>/api/apple/notifications`

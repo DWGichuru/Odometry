@@ -17,6 +17,8 @@ export async function GET(req: NextRequest) {
       freeTrialEndsAt: sub.freeTrialEndsAt.toISOString(),
       currentPeriodEnd: sub.currentPeriodEnd?.toISOString() ?? null,
       isLifetimeFree: sub.isLifetimeFree,
+      provider: sub.provider,
+      appAccountToken: sub.appAccountToken,
     };
   });
 }
