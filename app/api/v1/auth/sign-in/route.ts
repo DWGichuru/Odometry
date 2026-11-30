@@ -3,19 +3,11 @@ import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
 import { generateTokens } from '@/lib/jwt';
 import { ApiError, badRequest, handleApiRequest, readJsonObject } from '@/lib/api-auth';
-import { hasAccess } from '@/lib/subscription';
+import { toSubscriptionResponse, type SubscriptionResponse } from '@/lib/api-subscription';
 
 interface SignInRequest {
   email: string;
   password: string;
-}
-
-interface SubscriptionInfo {
-  hasAccess: boolean;
-  freeTrialEndsAt: string;
-  status: string;
-  currentPeriodEnd: string | null;
-  isLifetimeFree: boolean;
 }
 
 interface SignInResponse {
@@ -29,7 +21,7 @@ interface SignInResponse {
     currency: string;
     distanceUnit: string;
   };
-  subscription: SubscriptionInfo;
+  subscription: SubscriptionResponse;
 }
 
 async function handleSignIn(req: NextRequest): Promise<SignInResponse> {
@@ -76,8 +68,6 @@ async function handleSignIn(req: NextRequest): Promise<SignInResponse> {
 
   const { accessToken, refreshToken } = await generateTokens(user.id);
 
-  const subscriptionAccess = hasAccess(user.subscription);
-
   return {
     accessToken,
     refreshToken,
@@ -89,13 +79,7 @@ async function handleSignIn(req: NextRequest): Promise<SignInResponse> {
       currency: user.currency,
       distanceUnit: user.distanceUnit,
     },
-    subscription: {
-      hasAccess: subscriptionAccess,
-      freeTrialEndsAt: user.subscription.freeTrialEndsAt.toISOString(),
-      status: user.subscription.status,
-      currentPeriodEnd: user.subscription.currentPeriodEnd?.toISOString() ?? null,
-      isLifetimeFree: user.subscription.isLifetimeFree,
-    },
+    subscription: toSubscriptionResponse(user.subscription),
   };
 }
 
