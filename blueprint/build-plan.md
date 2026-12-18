@@ -42,7 +42,7 @@
 - [ ] 20. **Admin dashboard** - private `/admin` page where the developer sees app-wide statistics calculated from data already in the database
   - [x] 20a. Admin access, growth, and activation - `ADMIN_EMAILS` allowlist on the existing sign-in, internal accounts excluded, total and verified users, weekly sign-ups, % logging a first shift within 7 days, time to first shift, drivers reaching 5 shifts
   - [x] 20b. Engagement and retention - daily/weekly/monthly active drivers, shifts per active driver, dormant drivers, and week 1, 4, and 8 retention by sign-up month
-  - [ ] 20c. Subscriptions and estimated revenue - active, ending-soon, and expired trials, trial-to-paid conversion, payers by provider, estimated MRR, past due, canceled, and lifetime-free slots used
+  - [x] 20c. Subscriptions and estimated revenue - active, ending-soon, and expired trials, trial-to-paid conversion, payers by provider, estimated MRR, past due, canceled, and lifetime-free slots used
   - [ ] 20d. Feature use and driver totals - entry method and platform mix, multi-app shifts, stuck shift sessions, insight use, plus hours, trips, distance, and earnings by currency
 - [ ] 21. **Business history** - keep the facts the app currently overwrites or deletes, so churn, past revenue, AI cost, and failures can be measured (plan: `blueprint/reference/admin-dashboard/03-data-loss-plan.md`)
   - [ ] 21a. Anonymous daily totals - count sign-ups and account deletions without personal data, plus a daily snapshot of user and subscriber totals

@@ -1,3 +1,6 @@
+export const PRO_PRICE_USD = 3.99;
+export const LIFETIME_FREE_CAP = 5;
+
 interface SubscriptionAccess {
   status: string;
   freeTrialEndsAt: Date;

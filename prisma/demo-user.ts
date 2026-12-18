@@ -7,9 +7,9 @@ import { parseArgs } from "node:util";
 import bcrypt from "bcryptjs";
 import { prisma } from "../lib/prisma";
 import { buildDemoShifts, DEMO_EMAIL, DEMO_INSIGHT, type DemoShift } from "../lib/demo-data";
+import { LIFETIME_FREE_CAP } from "../lib/subscription";
 
 const MIN_PASSWORD_LENGTH = 8;
-const LIFETIME_FREE_CAP = 5;
 const DAY_MS = 86_400_000;
 
 const { values } = parseArgs({

@@ -6,11 +6,14 @@ import { ACTIVATION_DAYS, ENGAGED_SHIFTS, formatWait } from "@/lib/admin-activat
 import { formatAverage, MONTHLY_DAYS } from "@/lib/admin-engagement";
 import { formatRate } from "@/lib/admin-growth";
 import { COHORT_MONTHS } from "@/lib/admin-retention";
+import { ENDING_SOON_DAYS } from "@/lib/admin-subscriptions";
 import { requireAdmin } from "@/lib/services/admin-access";
 import { getActivationStats } from "@/lib/services/admin-activation";
 import { getEngagementStats } from "@/lib/services/admin-engagement";
 import { getGrowthStats } from "@/lib/services/admin-growth";
 import { getRetentionCohorts } from "@/lib/services/admin-retention";
+import { getSubscriptionStats } from "@/lib/services/admin-subscriptions";
+import { LIFETIME_FREE_CAP, PRO_PRICE_USD } from "@/lib/subscription";
 
 export const metadata: Metadata = {
   title: "Admin | Odometry",
@@ -19,11 +22,12 @@ export const metadata: Metadata = {
 
 export default async function AdminPage() {
   await requireAdmin();
-  const [growth, activation, engagement, retention] = await Promise.all([
+  const [growth, activation, engagement, retention, subscriptions] = await Promise.all([
     getGrowthStats(),
     getActivationStats(),
     getEngagementStats(),
     getRetentionCohorts(),
+    getSubscriptionStats(),
   ]);
   const thisWeek = growth.weekly[growth.weekly.length - 1];
 
@@ -125,6 +129,58 @@ export default async function AdminPage() {
           7 to 13. Deleted accounts are missing, so rates can read high.
         </p>
       </section>
+
+      <h2 className="mt-6 mb-2 text-[15px] font-semibold tracking-[-0.01em]">Subscriptions</h2>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <AdminStat
+          label="Active trials"
+          value={subscriptions.trials.toLocaleString("en-US")}
+          detail="Not subscribed yet"
+        />
+        <AdminStat
+          label="Trials ending soon"
+          value={subscriptions.trialsEndingSoon.toLocaleString("en-US")}
+          detail={`Within ${ENDING_SOON_DAYS} days`}
+        />
+        <AdminStat
+          label="Expired trials"
+          value={subscriptions.expiredTrials.toLocaleString("en-US")}
+          detail="Never subscribed"
+        />
+        <AdminStat
+          label="Paying drivers"
+          value={subscriptions.paying.total.toLocaleString("en-US")}
+          detail={`${subscriptions.paying.stripe} Stripe, ${subscriptions.paying.apple} App Store. Includes renewal turned off until the paid period ends`}
+        />
+        <AdminStat
+          label="Past due"
+          value={subscriptions.pastDue.toLocaleString("en-US")}
+          detail="Last payment failed"
+        />
+        <AdminStat
+          label="Canceled"
+          value={subscriptions.canceled.toLocaleString("en-US")}
+          detail="Now, not counting drivers who resubscribed"
+        />
+        <AdminStat
+          label="Trial-to-paid"
+          value={formatRate(subscriptions.conversion.rate)}
+          detail={`${subscriptions.conversion.converted} of ${subscriptions.conversion.ended} accounts whose trial ended`}
+        />
+        <AdminStat
+          label="Estimated MRR"
+          value={subscriptions.estimatedMrrUsd.toLocaleString("en-US", {
+            style: "currency",
+            currency: "USD",
+          })}
+          detail={`Payers x $${PRO_PRICE_USD}, before discounts, fees, and tax`}
+        />
+        <AdminStat
+          label="Lifetime-free slots"
+          value={`${subscriptions.lifetimeSlotsUsed} of ${LIFETIME_FREE_CAP}`}
+          detail="Includes internal accounts"
+        />
+      </div>
     </div>
   );
 }
