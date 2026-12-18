@@ -63,6 +63,40 @@ describe("generateTrendInsights", () => {
     vi.clearAllMocks();
   });
 
+  it("keeps the AI response out of logs and Slack alerts when it can't be parsed", async () => {
+    mockAuth("user-1");
+    mockActiveSubscription();
+    mockPrisma.insight.count.mockResolvedValue(0);
+    mockPrisma.shift.findMany.mockResolvedValue(makeShifts(5));
+    mockPrisma.user.findUnique.mockResolvedValue({ name: "Dana" });
+    const response = "Dana, you earned $812.40 on Friday.";
+    mockCallOpenAIChat.mockResolvedValue(response);
+    vi.stubEnv("SLACK_ALERT_WEBHOOK_URL", "https://slack.test/webhook");
+    const fetchMock = vi.fn().mockResolvedValue(new Response("ok"));
+    vi.stubGlobal("fetch", fetchMock);
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    try {
+      const result = await generateTrendInsights();
+
+      expect(result).toHaveProperty("error");
+      expect(mockPrisma.insight.create).not.toHaveBeenCalled();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const slackBody = fetchMock.mock.calls[0][1].body as string;
+      const logged = consoleError.mock.calls.flat().map(String).join(" ");
+      expect(slackBody).toContain("Trend insights response failed to parse");
+      expect(slackBody).toContain(`${response.length} characters`);
+      for (const output of [slackBody, logged]) {
+        expect(output).not.toContain("Dana");
+        expect(output).not.toContain("812");
+      }
+    } finally {
+      consoleError.mockRestore();
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("rejects unauthenticated calls", async () => {
     mockAuth(null);
 

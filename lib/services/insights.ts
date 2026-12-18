@@ -93,7 +93,11 @@ export async function generateTrendInsights(
 
   const parsed = parseInsightsResponse(rawResponse);
   if (!parsed) {
-    await alertOnFailure("Trend insights response failed to parse", new Error(rawResponse));
+    // The response can quote the driver's name and earnings, so report only its size.
+    await alertOnFailure(
+      "Trend insights response failed to parse",
+      new Error(`Unexpected AI response format (${rawResponse.length} characters)`),
+    );
     return unavailable;
   }
 
