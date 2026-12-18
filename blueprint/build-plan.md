@@ -41,7 +41,7 @@
   - [x] 19b. iOS purchase sync + cross-provider guards - `POST /api/v1/billing/apple/transactions` for instant post-purchase sync and restore, Stripe checkout/portal refuse Apple-backed users, web billing and profile pages show "Managed in the App Store", account deletion warns about Apple billing, and API Update 1.3 hand-off doc for the iOS team
 - [ ] 20. **Admin dashboard** - private `/admin` page where the developer sees app-wide statistics calculated from data already in the database
   - [x] 20a. Admin access, growth, and activation - `ADMIN_EMAILS` allowlist on the existing sign-in, internal accounts excluded, total and verified users, weekly sign-ups, % logging a first shift within 7 days, time to first shift, drivers reaching 5 shifts
-  - [ ] 20b. Engagement and retention - daily/weekly/monthly active drivers, shifts per active driver, dormant drivers, and week 1, 4, and 8 retention by sign-up month
+  - [x] 20b. Engagement and retention - daily/weekly/monthly active drivers, shifts per active driver, dormant drivers, and week 1, 4, and 8 retention by sign-up month
   - [ ] 20c. Subscriptions and estimated revenue - active, ending-soon, and expired trials, trial-to-paid conversion, payers by provider, estimated MRR, past due, canceled, and lifetime-free slots used
   - [ ] 20d. Feature use and driver totals - entry method and platform mix, multi-app shifts, stuck shift sessions, insight use, plus hours, trips, distance, and earnings by currency
 - [ ] 21. **Business history** - keep the facts the app currently overwrites or deletes, so churn, past revenue, AI cost, and failures can be measured (plan: `blueprint/reference/admin-dashboard/03-data-loss-plan.md`)
