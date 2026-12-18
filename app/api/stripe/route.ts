@@ -6,6 +6,7 @@ import { alertOnFailure } from "@/lib/alert";
 
 type SubStatus = "trialing" | "active" | "past_due" | "canceled";
 
+const ENDED_STATUSES = new Set<string>(["canceled", "incomplete_expired"]);
 const VALID_STATUSES = new Set<string>(["trialing", "active", "past_due", "canceled"]);
 
 // Prisma's `not` excludes NULL, so a plain `provider: { not: "APPLE" }` would skip trial-only rows.
@@ -26,14 +27,27 @@ function toDate(ts: number | undefined): Date | undefined {
   return ts ? new Date(ts * 1000) : undefined;
 }
 
-async function syncSubscription(subscription: Stripe.Subscription) {
-  const status = mapStripeStatus(subscription.status);
-  const periodEnd = subscriptionPeriodEnd(subscription);
+/** Events can arrive late or out of order, so save what Stripe says now, not what the event says. */
+async function syncSubscription(subscriptionId: string) {
+  const subscription = await getStripe().subscriptions.retrieve(subscriptionId);
 
   await prisma.subscription.updateMany({
-    where: { stripeSubscriptionId: subscription.id, ...NOT_APPLE_OWNED },
-    data: { status, currentPeriodEnd: toDate(periodEnd) },
+    where: {
+      stripeSubscriptionId: subscriptionId,
+      // Canceled is final in Stripe. A cancellation may land while we fetch, so never undo it.
+      status: { not: "canceled" },
+      ...NOT_APPLE_OWNED,
+    },
+    data: {
+      status: mapStripeStatus(subscription.status),
+      currentPeriodEnd: toDate(subscriptionPeriodEnd(subscription)),
+    },
   });
+}
+
+function invoiceSubscriptionId(invoice: Stripe.Invoice): string | undefined {
+  const subscription = invoice.parent?.subscription_details?.subscription;
+  return typeof subscription === "string" ? subscription : subscription?.id;
 }
 
 export async function POST(request: NextRequest) {
@@ -60,6 +74,10 @@ export async function POST(request: NextRequest) {
         const subscriptionId = session.subscription as string;
 
         if (customerId && subscriptionId) {
+          const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+          // A late event for an ended subscription must not cancel or replace a newer one.
+          if (ENDED_STATUSES.has(subscription.status)) break;
+
           const existingSubs = await stripe.subscriptions.list({
             customer: customerId,
             status: "all",
@@ -71,7 +89,6 @@ export async function POST(request: NextRequest) {
           );
           await Promise.all(duplicates.map((s) => stripe.subscriptions.cancel(s.id)));
 
-          const subscription = await stripe.subscriptions.retrieve(subscriptionId);
           await prisma.subscription.updateMany({
             where: { stripeCustomerId: customerId },
             data: {
@@ -86,8 +103,7 @@ export async function POST(request: NextRequest) {
       }
 
       case "customer.subscription.updated": {
-        const sub = event.data.object;
-        await syncSubscription(sub);
+        await syncSubscription(event.data.object.id);
         break;
       }
 
@@ -102,23 +118,8 @@ export async function POST(request: NextRequest) {
 
       case "invoice.paid":
       case "invoice.payment_failed": {
-        const invoice = event.data.object;
-        const status: SubStatus =
-          event.type === "invoice.paid" ? "active" : "past_due";
-        const parent = invoice.parent as
-          | { type: string; subscription?: string | { id: string } }
-          | null;
-
-        if (parent?.subscription) {
-          const subscriptionId =
-            typeof parent.subscription === "string"
-              ? parent.subscription
-              : parent.subscription.id;
-          await prisma.subscription.updateMany({
-            where: { stripeSubscriptionId: subscriptionId, ...NOT_APPLE_OWNED },
-            data: { status },
-          });
-        }
+        const subscriptionId = invoiceSubscriptionId(event.data.object);
+        if (subscriptionId) await syncSubscription(subscriptionId);
         break;
       }
 
