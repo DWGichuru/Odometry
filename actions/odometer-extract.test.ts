@@ -89,4 +89,21 @@ describe("extractOdometerFromPhoto - unit conversion", () => {
       expect(result.data.reading).toBe(48231);
     }
   });
+
+  it("accepts an unchanged mile reading without a warning", async () => {
+    mockAuth("user-1");
+    mockLifetimeFreeUser("MI");
+    mockPrisma.shift.findFirst.mockResolvedValue({ endOdometer: 16095.01 });
+    mockCallOpenAIOdometerVision.mockResolvedValue(
+      JSON.stringify({ reading: 10001, unit: "mi" }),
+    );
+
+    const result = await extractOdometerFromPhoto("base64data");
+
+    expect("success" in result).toBe(true);
+    if ("success" in result) {
+      expect(result.data.warnings).toEqual([]);
+      expect(result.data.confidence).toBe("high");
+    }
+  });
 });

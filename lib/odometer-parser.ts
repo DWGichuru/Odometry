@@ -51,6 +51,10 @@ export interface PlausibilityResult {
   warnings: string[];
 }
 
+function roundKm(km: number): number {
+  return Math.round(km * 100) / 100;
+}
+
 export function checkOdometerPlausibility(
   reading: number,
   lastEndOdometer: number | null,
@@ -70,10 +74,10 @@ export function checkOdometerPlausibility(
   }
 
   if (lastEndOdometer !== null) {
-    if (reading < lastEndOdometer) {
+    // Photo shifts are saved rounded, manual ones aren't, and a reading converted from
+    // miles has extra decimals, so compare all of them at the same precision.
+    if (roundKm(reading) < roundKm(lastEndOdometer)) {
       warnings.push("Reading is lower than your last saved shift. Did you reset the trip meter?");
-    } else if (reading === lastEndOdometer) {
-      warnings.push("The reading is the same as your last shift. The car may not have moved.");
     }
   }
 

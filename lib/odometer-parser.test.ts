@@ -3,6 +3,7 @@ import {
   parseOdometerResponse,
   checkOdometerPlausibility,
 } from "@/lib/odometer-parser";
+import { milesToKm } from "@/lib/units";
 
 describe("parseOdometerResponse", () => {
   it("parses a valid JSON response with reading and km unit", () => {
@@ -166,13 +167,11 @@ describe("checkOdometerPlausibility", () => {
     expect(result.warnings).toEqual([]);
   });
 
-  it("flags when reading equals last end odometer (car did not move)", () => {
+  it("accepts a reading equal to the last end odometer (parked since the last shift)", () => {
     const result = checkOdometerPlausibility(48219, 48219);
     expect(result.valid).toBe(true);
-    expect(result.confidence).toBe("low");
-    expect(result.warnings).toContain(
-      "The reading is the same as your last shift. The car may not have moved.",
-    );
+    expect(result.confidence).toBe("high");
+    expect(result.warnings).toEqual([]);
   });
 
   it("skips continuity check when lastEndOdometer is null", () => {
@@ -194,5 +193,33 @@ describe("checkOdometerPlausibility", () => {
     expect(result.warnings).toContain(
       "Reading is lower than your last saved shift. Did you reset the trip meter?",
     );
+  });
+
+  describe("readings converted from miles", () => {
+    const LOWER = "Reading is lower than your last saved shift. Did you reset the trip meter?";
+    const toSaved = (km: number) => Math.round(km * 100) / 100;
+
+    it("accepts an unchanged reading, whether or not the saved value was rounded", () => {
+      const wrong: number[] = [];
+      for (let miles = 10_000; miles < 20_000; miles++) {
+        const km = milesToKm(miles);
+        for (const saved of [toSaved(km), km]) {
+          const { warnings } = checkOdometerPlausibility(km, saved);
+          if (warnings.length > 0) wrong.push(miles);
+        }
+      }
+      expect(wrong).toEqual([]);
+    });
+
+    it("still flags a reading that is 0.1 mile lower", () => {
+      const result = checkOdometerPlausibility(milesToKm(10_000.9), toSaved(milesToKm(10_001)));
+      expect(result.warnings).toEqual([LOWER]);
+    });
+
+    it("accepts a reading that is 0.1 mile higher and returns it unrounded", () => {
+      const km = milesToKm(10_001.1);
+      const result = checkOdometerPlausibility(km, toSaved(milesToKm(10_001)));
+      expect(result).toEqual({ valid: true, reading: km, confidence: "high", warnings: [] });
+    });
   });
 });
