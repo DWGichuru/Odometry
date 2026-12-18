@@ -1,19 +1,27 @@
 import type { Metadata } from "next";
 import AdminStat from "@/components/admin/AdminStat";
+import CurrencyTable from "@/components/admin/CurrencyTable";
+import FeatureMixTable from "@/components/admin/FeatureMixTable";
 import RetentionTable from "@/components/admin/RetentionTable";
 import WeeklyBarChart from "@/components/admin/WeeklyBarChart";
 import { ACTIVATION_DAYS, ENGAGED_SHIFTS, formatWait } from "@/lib/admin-activation";
 import { formatAverage, MONTHLY_DAYS } from "@/lib/admin-engagement";
+import { STUCK_SESSION_HOURS } from "@/lib/admin-feature-use";
 import { formatRate } from "@/lib/admin-growth";
 import { COHORT_MONTHS } from "@/lib/admin-retention";
 import { ENDING_SOON_DAYS } from "@/lib/admin-subscriptions";
+import { MIN_DRIVERS_FOR_EARNINGS } from "@/lib/admin-totals";
+import { MIN_SHIFTS, MONTHLY_CAP } from "@/lib/insight-limits";
 import { requireAdmin } from "@/lib/services/admin-access";
 import { getActivationStats } from "@/lib/services/admin-activation";
 import { getEngagementStats } from "@/lib/services/admin-engagement";
+import { getFeatureUseStats } from "@/lib/services/admin-feature-use";
 import { getGrowthStats } from "@/lib/services/admin-growth";
 import { getRetentionCohorts } from "@/lib/services/admin-retention";
 import { getSubscriptionStats } from "@/lib/services/admin-subscriptions";
+import { getDriverTotals } from "@/lib/services/admin-totals";
 import { LIFETIME_FREE_CAP, PRO_PRICE_USD } from "@/lib/subscription";
+import { kmToMiles } from "@/lib/units";
 
 export const metadata: Metadata = {
   title: "Admin | Odometry",
@@ -22,13 +30,16 @@ export const metadata: Metadata = {
 
 export default async function AdminPage() {
   await requireAdmin();
-  const [growth, activation, engagement, retention, subscriptions] = await Promise.all([
-    getGrowthStats(),
-    getActivationStats(),
-    getEngagementStats(),
-    getRetentionCohorts(),
-    getSubscriptionStats(),
-  ]);
+  const [growth, activation, engagement, retention, subscriptions, featureUse, totals] =
+    await Promise.all([
+      getGrowthStats(),
+      getActivationStats(),
+      getEngagementStats(),
+      getRetentionCohorts(),
+      getSubscriptionStats(),
+      getFeatureUseStats(),
+      getDriverTotals(),
+    ]);
   const thisWeek = growth.weekly[growth.weekly.length - 1];
 
   return (
@@ -181,6 +192,73 @@ export default async function AdminPage() {
           detail="Includes internal accounts"
         />
       </div>
+
+      <h2 className="mt-6 mb-2 text-[15px] font-semibold tracking-[-0.01em]">Feature use</h2>
+      <section className="rounded-lg border border-border bg-surface p-5 shadow-md">
+        <h3 className="mb-3 text-[15px] font-semibold tracking-[-0.01em]">How shifts are logged</h3>
+        <FeatureMixTable last30Days={featureUse.last30Days} allTime={featureUse.allTime} />
+        <p className="mt-3 text-xs text-muted">
+          By the day a shift was logged. Odometer includes readings the driver typed. iOS
+          screenshot imports count as manual, so screenshots read low. A shift with two apps
+          counts under both.
+        </p>
+      </section>
+      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <AdminStat
+          label="Shifts never ended"
+          value={featureUse.sessions.neverEnded.toLocaleString("en-US")}
+          detail={`Started by odometer over ${STUCK_SESSION_HOURS} hours ago and still open`}
+        />
+        <AdminStat
+          label="Shifts never saved"
+          value={featureUse.sessions.neverSaved.toLocaleString("en-US")}
+          detail={`Ended over ${STUCK_SESSION_HOURS} hours ago, still waiting for review`}
+        />
+        <AdminStat
+          label="Insights created"
+          value={featureUse.insights.last30Days.toLocaleString("en-US")}
+          detail={`Last ${MONTHLY_DAYS} days. ${featureUse.insights.allTime.toLocaleString("en-US")} all time`}
+        />
+        <AdminStat
+          label="Drivers using insights"
+          value={formatRate(featureUse.insights.users.rate)}
+          detail={`${featureUse.insights.users.used} of ${featureUse.insights.users.eligible} drivers with ${MIN_SHIFTS} or more shifts`}
+        />
+        <AdminStat
+          label="At the insight limit"
+          value={featureUse.insights.atMonthlyLimit.toLocaleString("en-US")}
+          detail={`Drivers who used all ${MONTHLY_CAP} this month (UTC)`}
+        />
+      </div>
+
+      <h2 className="mt-6 mb-2 text-[15px] font-semibold tracking-[-0.01em]">Driver totals</h2>
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <AdminStat
+          label="Hours worked"
+          value={totals.hours.toLocaleString("en-US", { maximumFractionDigits: 0 })}
+          detail={`Across ${totals.shifts.toLocaleString("en-US")} shifts, all time`}
+        />
+        <AdminStat
+          label="Trips completed"
+          value={totals.trips.toLocaleString("en-US")}
+          detail="All time"
+        />
+        <AdminStat
+          label="Distance covered"
+          value={`${totals.distanceKm.toLocaleString("en-US", { maximumFractionDigits: 0 })} km`}
+          detail={`${kmToMiles(totals.distanceKm).toLocaleString("en-US", { maximumFractionDigits: 0 })} miles, all time`}
+        />
+      </div>
+
+      <section className="rounded-lg border border-border bg-surface p-5 shadow-md">
+        <h3 className="mb-3 text-[15px] font-semibold tracking-[-0.01em]">Earnings by currency</h3>
+        <CurrencyTable totals={totals.byCurrency} />
+        <p className="mt-3 text-xs text-muted">
+          All time, using each driver&rsquo;s current currency. Changing it moves their past
+          earnings too, without converting them. Amounts are hidden for currencies with fewer
+          than {MIN_DRIVERS_FOR_EARNINGS} drivers.
+        </p>
+      </section>
     </div>
   );
 }

@@ -2,12 +2,10 @@ import { prisma } from "@/lib/prisma";
 import { callOpenAIChat, buildInsightsPrompt } from "@/lib/openai";
 import { parseInsightsResponse } from "@/lib/insights-parser";
 import { alertOnFailure } from "@/lib/alert";
+import { MIN_SHIFTS, MONTHLY_CAP, startOfMonthUTC } from "@/lib/insight-limits";
 import { EARNINGS_INCLUDE } from "@/lib/shift-earnings";
 import { requireSubscription } from "@/lib/services/access";
 import { fail, type ServiceFailure } from "@/lib/services/result";
-
-const MONTHLY_CAP = 5;
-const MIN_SHIFTS = 5;
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -24,14 +22,9 @@ export type InsightsStatus = {
   latest: InsightData | null;
 };
 
-function startOfCurrentMonthUTC(): Date {
-  const now = new Date();
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-}
-
 function countThisMonthsInsights(userId: string): Promise<number> {
   return prisma.insight.count({
-    where: { userId, createdAt: { gte: startOfCurrentMonthUTC() } },
+    where: { userId, createdAt: { gte: startOfMonthUTC(new Date()) } },
   });
 }
 
