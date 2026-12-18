@@ -6,9 +6,8 @@ import { randomUUID } from "node:crypto";
 import { parseArgs } from "node:util";
 import bcrypt from "bcryptjs";
 import { prisma } from "../lib/prisma";
-import { buildDemoShifts, DEMO_INSIGHT, type DemoShift } from "../lib/demo-data";
+import { buildDemoShifts, DEMO_EMAIL, DEMO_INSIGHT, type DemoShift } from "../lib/demo-data";
 
-const DEMO_EMAIL = "demo@odometry.app";
 const MIN_PASSWORD_LENGTH = 8;
 const LIFETIME_FREE_CAP = 5;
 const DAY_MS = 86_400_000;

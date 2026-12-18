@@ -2,6 +2,8 @@ import type { ParsedInsights } from "@/lib/insights-parser";
 import { totalsFromLines } from "@/lib/shift-earnings";
 import { EntrySource, Platform, type EarningLine } from "@/types/shift";
 
+export const DEMO_EMAIL = "demo@odometry.app";
+
 /** A demo shift shaped like the `Shift` create input, minus `id` and `userId`, plus its lines. */
 export interface DemoShift {
   date: Date;

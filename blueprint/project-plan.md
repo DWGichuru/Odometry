@@ -20,6 +20,9 @@ Gig workers who drive or deliver for Uber, Lyft, and DoorDash, often across more
 than one platform at once. Primarily solo drivers tracking their own income on a
 phone between trips, not fleets or accountants.
 
+The developer is a second, internal user: they need app-wide statistics to see
+whether drivers sign up, stay, and pay.
+
 ## 3. Features - What does the MVP need?
 
 High level list of features. One line each, don't go into deep detail
@@ -31,6 +34,11 @@ High level list of features. One line each, don't go into deep detail
 - Authentication - quick, secure sign-in (email + Google)
 - Dashboard - totals and trends across shifts (time, earnings, trips, distance)
 - Trends - charts and graphs showings trends in total earnings, hours, trips and kms. Also showing trends in earnings/hour, earnings/trip and earnings/km.
+- Admin dashboard - a private page for the developer with app-wide growth, activation, engagement, retention, subscription, and feature-use statistics
+- Business history - keep subscription changes, anonymous sign-up and deletion totals, AI usage, and error counts that the app currently overwrites or deletes
+- Outside data - bring Stripe revenue, OpenAI cost, and App Store sales into the admin dashboard, and link to the other vendor dashboards
+- Product event tracking - privacy-safe web and iOS usage events, with a privacy policy update and opt-out
+- Error monitoring - Sentry for unhandled web errors and iOS crashes
 
 ## 4. Data - What are we storing?
 
@@ -58,6 +66,13 @@ user row does not expose credentials or grant paid access.
   The driver can instead discard a COMPLETED session, which marks it CANCELLED and
   creates no shift. A new shift can't start while a COMPLETED session is waiting, so
   the driver saves or discards it first.
+- **Admin statistics** - calculated from the tables above when the admin page loads,
+  so the first version stores nothing new. Results are totals and rates, never an
+  individual driver's earnings, and leave out internal accounts (admin, demo, test)
+- **Planned history and events** (features 21 to 23) - daily totals, subscription
+  changes, AI call records, error counts, and product events. None may hold photos,
+  prompts, or earnings, and anything linked to an account is deleted with it. Models
+  are proposed in `blueprint/reference/admin-dashboard/` and locked in each spec
 
 > Timestamps for odometer photo tracking are recorded server-side at the moment the
 > photo is processed, not from the client clock or the image's EXIF data (browsers
@@ -76,7 +91,7 @@ user row does not expose credentials or grant paid access.
 | Auth        | NextAuth v5 (email + Google)                                                    |
 | Payments    | Stripe (subscriptions)                                                          |
 | Deployment  | Vercel                                                                          |
-| Monitoring  | Sentry (later)                                                                  |
+| Monitoring  | Sentry (#24)                                                                    |
 
 > Screenshots and odometer photos are processed for extraction and not stored, so
 > the MVP needs no object storage.
@@ -95,6 +110,8 @@ Freemium subscription billed through Stripe: free to start, then a flat monthly 
 - Dark mode first, light mode as an option
 - Minimal and fast: built for quick logging on a phone between trips
 - Clear, glanceable numbers on the dashboard over dense tables
+- The admin dashboard lives at `/admin`, uses the normal sign-in, and opens only for
+  allowlisted email addresses; it is not linked from the driver app
 
 Design inspiration:
 

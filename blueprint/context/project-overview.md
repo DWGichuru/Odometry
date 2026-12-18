@@ -20,10 +20,12 @@ covered.
   entry and glanceable totals. Not fleets or accountants.
 - **Anonymous visitors** - see the landing page only; everything else requires an
   account.
+- **The developer** - an internal user who needs app-wide statistics to see whether
+  drivers sign up, stay, and pay. Access is limited to allowlisted accounts.
 
 ## Features
 
-In build-plan order. All 16 features are shipped. The **headline feature is
+In build-plan order. Features 1-19 are shipped; 20-24 are planned or in progress. The **headline feature is
 odometer photo shift tracking** (#12): start and end a shift by photographing the
 odometer, and type nothing at all.
 
@@ -43,6 +45,17 @@ odometer, and type nothing at all.
 14. **Email verification on registration** - credentials sign-up sends a verification link via Resend; the account can't sign in until it's clicked. Google sign-ups are auto-verified.
 15. **Earnings export** - page linked from trends; pick a month, year, or custom range and download a PDF summary or a CSV of every shift with calculated fields.
 16. **AI trend insights** - on request, an AI summary of best times/days to work, ideal shift length, and what's not working. Capped at 5 requests per user per calendar month.
+17. **Demo user** - re-runnable script that creates a verified, lifetime-free demo account for App Store review.
+18. **Shift list pagination** - optional cursor pagination and date filters on `GET /api/v1/shifts`.
+19. **App Store subscriptions (StoreKit)** - the iOS app sells Pro through StoreKit; the backend verifies Apple's signed notifications and transactions and keeps the same `Subscription` in sync alongside Stripe.
+20. **Admin dashboard** (in progress) - private `/admin` page with app-wide statistics from existing data: access, growth, and activation (20a), engagement and retention (20b), subscriptions and estimated revenue (20c), feature use and driver totals (20d).
+21. **Business history** (planned) - anonymous daily totals, subscription history, AI usage, and error counts.
+22. **Outside data on the admin dashboard** (planned) - vendor links, Stripe revenue, OpenAI billed cost, App Store sales.
+23. **Product event tracking** (planned) - privacy-safe web and iOS usage events, with a privacy policy update and opt-out.
+24. **Sentry error monitoring** (planned) - unhandled web errors and iOS crashes, with personal data scrubbed.
+
+> Reference plans for 21-24 are in `blueprint/reference/admin-dashboard/`; start with its
+> `README.md`. They are inputs to `/feature`, not specs.
 
 ## Data model
 
@@ -154,6 +167,13 @@ sessions, and email verification.
 
 > The most recent `Insight` is shown on the trends page load.
 
+### Admin statistics (feature 20)
+
+No model: figures are calculated from the tables above when `/admin` loads. They are
+totals and rates, never an individual driver's earnings, and leave out internal accounts
+(admin, demo, test). Features 21-23 add storage; their models are proposed in the
+reference plans and get locked in each spec.
+
 ## Tech stack
 
 - **Next.js (React 19) + TypeScript** - App Router, server components and server actions
@@ -165,7 +185,7 @@ sessions, and email verification.
 - **Tailwind CSS v4 + ShadCN** - styling and UI components
 - **Vercel** - hosting and deployment
 - **Redis** - optional caching, not in the build plan
-- **Sentry** - monitoring, planned for later
+- **Sentry** - error monitoring, planned (#24)
 
 ## Monetization
 
@@ -198,13 +218,14 @@ Routes:
 - `/export` - PDF/CSV earnings export (#15)
 - `/profile` - account settings
 - `/billing` - subscription management
+- `/admin` - private app-wide statistics for allowlisted accounts (#20); not linked from the driver app
 
 ## Open questions
 
 > Contradictions and gaps found between the two plans and the shipped app.
 > Resolve them in the plans, then re-run `/overview`.
 
-1. **`project-plan.md` §3 lists 7 features; `build-plan.md` lists 16.** The plan's
+1. **`project-plan.md` §3 is a subset of the 24 features in `build-plan.md`.** The plan's
    feature list never mentions database integration, shift CRUD, bottom navigation,
    the paywall, the landing page, the Vercel deploy, email verification, export, or
    AI insights, though monetization (§6) implies the paywall. `build-plan.md` is the

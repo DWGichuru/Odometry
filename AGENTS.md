@@ -58,6 +58,7 @@ Required for Vercel production deployment (set in Settings > Environment Variabl
 | `APPLE_BUNDLE_ID` | iOS bundle ID the App Store notification verifier checks |
 | `APPLE_APP_ID` | Numeric App Apple ID (App Store Connect > App Information), required to verify Production notifications |
 | `APPLE_PRODUCT_ID` | The monthly Pro product ID; App Store notifications for other products are ignored |
+| `ADMIN_EMAILS` | Comma-separated emails of verified accounts allowed to open `/admin`. If unset, nobody can. |
 
 Third-party dashboard URLs to update with the production domain:
 

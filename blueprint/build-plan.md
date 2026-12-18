@@ -39,3 +39,23 @@
 - [x] 19. **App Store subscriptions (StoreKit)** - the iOS app sells the Pro plan through StoreKit; the backend verifies Apple's signed App Store Server Notifications V2 and the app's signed transactions, links them to the driver, and keeps the same `Subscription` entitlement in sync alongside Stripe
   - [x] 19a. App Store notifications backend - billing-provider fields + migration, JWS verification, Apple-to-`SubscriptionStatus` mapping, `/api/apple/notifications` webhook, `appAccountToken` on `GET /api/v1/billing/subscription`, and provider ownership so Stripe and Apple webhooks never overwrite each other
   - [x] 19b. iOS purchase sync + cross-provider guards - `POST /api/v1/billing/apple/transactions` for instant post-purchase sync and restore, Stripe checkout/portal refuse Apple-backed users, web billing and profile pages show "Managed in the App Store", account deletion warns about Apple billing, and API Update 1.3 hand-off doc for the iOS team
+- [ ] 20. **Admin dashboard** - private `/admin` page where the developer sees app-wide statistics calculated from data already in the database
+  - [x] 20a. Admin access, growth, and activation - `ADMIN_EMAILS` allowlist on the existing sign-in, internal accounts excluded, total and verified users, weekly sign-ups, % logging a first shift within 7 days, time to first shift, drivers reaching 5 shifts
+  - [ ] 20b. Engagement and retention - daily/weekly/monthly active drivers, shifts per active driver, dormant drivers, and week 1, 4, and 8 retention by sign-up month
+  - [ ] 20c. Subscriptions and estimated revenue - active, ending-soon, and expired trials, trial-to-paid conversion, payers by provider, estimated MRR, past due, canceled, and lifetime-free slots used
+  - [ ] 20d. Feature use and driver totals - entry method and platform mix, multi-app shifts, stuck shift sessions, insight use, plus hours, trips, distance, and earnings by currency
+- [ ] 21. **Business history** - keep the facts the app currently overwrites or deletes, so churn, past revenue, AI cost, and failures can be measured (plan: `blueprint/reference/admin-dashboard/03-data-loss-plan.md`)
+  - [ ] 21a. Anonymous daily totals - count sign-ups and account deletions without personal data, plus a daily snapshot of user and subscriber totals
+  - [ ] 21b. Subscription history - record every Stripe and Apple change with reason and amount, with a one-time backfill, so churn and past MRR can be measured
+  - [ ] 21c. AI usage tracking - record outcome, tokens, cost, and duration for each AI call without photos, prompts, or user IDs
+  - [ ] 21d. Error tracking - daily error counts by type, including unhandled API and page errors, with personal data kept out
+- [ ] 22. **Outside data on the admin dashboard** - bring in the revenue and cost figures only vendors hold (plan: `blueprint/reference/admin-dashboard/02-outside-sources-plan.md`)
+  - [ ] 22a. Vendor links - a card on `/admin` linking to App Store Connect, Vercel, Resend, Stripe, and OpenAI, saying what to check in each
+  - [ ] 22b. Daily metrics job and Stripe revenue - a protected daily job, plus real MRR, net revenue, refunds, fees, and checkout abandonment
+  - [ ] 22c. OpenAI billed cost - daily AI spend compared with the app's own usage records from 21c
+  - [ ] 22d. App Store sales - daily downloads, proceeds, and paid subscribers, plus combined Stripe and Apple revenue; build after the first App Store sales
+- [ ] 23. **Product event tracking** - privacy-safe usage events for web and iOS (plan: `blueprint/reference/admin-dashboard/01-in-app-tracking-plan.md`)
+  - [ ] 23a. Server events - sign-ups, photo readings, corrections, sessions, insights, exports, and checkouts, with the privacy policy update, opt-out, and 13-month retention
+  - [ ] 23b. Web visits and funnels - cookieless page views, traffic source, and sign-up, capture, and checkout drop-off
+  - [ ] 23c. iOS events and usage panels - API support for app version, opens, and corrections, plus admin dashboard panels for the new metrics
+- [ ] 24. **Sentry error monitoring** - capture unhandled web errors and iOS crashes, with personal data scrubbed (plan: `blueprint/reference/admin-dashboard/02-outside-sources-plan.md`)
