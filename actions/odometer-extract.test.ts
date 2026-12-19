@@ -29,8 +29,8 @@ import { extractOdometerFromPhoto } from "@/actions/odometer-extract";
 function answer(content: string) {
   return {
     content,
-    model: "gpt-4o-mini",
-    usage: { promptTokens: 1000, cachedTokens: 0, completionTokens: 100 },
+    model: "gpt-6-luna",
+    usage: { promptTokens: 1000, cachedTokens: 0, cacheWriteTokens: 0, completionTokens: 100 },
     durationMs: 1200,
   };
 }

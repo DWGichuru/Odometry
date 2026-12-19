@@ -36,7 +36,7 @@ odometer, and type nothing at all.
 5. **Connect pages to database** - persist shifts scoped to the signed-in user; dashboard reads real data.
 6. **Shift management (CRUD)** - list past shifts with edit and delete.
 7. **Bottom navigation** - navigation between dashboard, shifts, user profile, and new shift.
-8. **Screenshot import** - upload the end-of-shift summary screenshot; OpenAI GPT4-0 mini extracts stats + end odometer, review/edit, then save.
+8. **Screenshot import** - upload the end-of-shift summary screenshot; OpenAI GPT-6 Luna extracts stats + end odometer, review/edit, then save.
 9. **Subscription paywall** - freemium via Stripe: free for the first month, then $3.99/mo; up to 5 lifetime-free users.
 10. **Trends page** - charts for total earnings, hours, trips, and km, plus earnings per hour, trip, and km.
 11. **Landing page** - public marketing/entry page.
@@ -180,7 +180,7 @@ reference plans and get locked in each spec.
 - **Next.js (React 19) + TypeScript** - App Router, server components and server actions
 - **Neon PostgreSQL + Prisma ORM** - database and schema/migrations
 - **NextAuth v5** - authentication (email/password + Google)
-- **OpenAI GPT4-0 mini (vision), via API key** - extract shift stats from earnings screenshots and readings from odometer photos, and generate trend insights; key stays server-side
+- **OpenAI GPT-6 Luna (vision), via API key** - extract shift stats from earnings screenshots and readings from odometer photos, and generate trend insights; key stays server-side
 - **Stripe** - subscription billing for the paywall
 - **Resend** - transactional email (verification links)
 - **Tailwind CSS v4 + ShadCN** - styling and UI components

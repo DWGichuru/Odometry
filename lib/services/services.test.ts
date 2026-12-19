@@ -50,8 +50,8 @@ const ACTIVE = { status: "active", freeTrialEndsAt: new Date(0), isLifetimeFree:
 const EXPIRED = { status: "canceled", freeTrialEndsAt: new Date(0), isLifetimeFree: false };
 const answer = (content: string) => ({
   content,
-  model: "gpt-4o-mini",
-  usage: { promptTokens: 25_000, cachedTokens: 0, completionTokens: 20 },
+  model: "gpt-6-luna",
+  usage: { promptTokens: 25_000, cachedTokens: 0, cacheWriteTokens: 0, completionTokens: 20 },
   durationMs: 1200,
 });
 const NO_FIELDS = { date: null, lines: [{ platform: Platform.UBER, amountEarned: 0, tripsCompleted: 0 }] };
@@ -319,7 +319,7 @@ describe("recording AI requests", () => {
   const screenshot = () => new File([new Uint8Array([1, 2, 3])], "earnings.png", { type: "image/png" });
   const savedRows = () => mockPrisma.aiCall.create.mock.calls.map(([{ data }]) => data);
   const upstream = new OpenAIError("OpenAI API error 429", {
-    model: "gpt-4o-mini",
+    model: "gpt-6-luna",
     durationMs: 300,
     httpStatus: 429,
     usage: null,

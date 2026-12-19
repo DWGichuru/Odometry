@@ -37,7 +37,7 @@ a line saying what to look for there.
 - `lib/apple.ts`: verifies signed notifications and transactions with the App Store
   Server Library. That is a different API and key from App Store **Connect**, which
   supplies reports.
-- `lib/openai.ts`: plain `fetch` with a project key, `gpt-4o-mini`, usage discarded.
+- `lib/openai.ts`: plain `fetch` with a project key, `gpt-6-luna`, usage discarded.
 - `lib/resend.ts`: verification and password reset email only.
 - There is no `vercel.json` and no scheduled job.
 

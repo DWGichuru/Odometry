@@ -31,8 +31,8 @@ import { OpenAIError } from "@/lib/openai";
 function answer(content: string) {
   return {
     content,
-    model: "gpt-4o-mini",
-    usage: { promptTokens: 1000, cachedTokens: 0, completionTokens: 100 },
+    model: "gpt-6-luna",
+    usage: { promptTokens: 1000, cachedTokens: 0, cacheWriteTokens: 0, completionTokens: 100 },
     durationMs: 1200,
   };
 }
@@ -266,7 +266,7 @@ describe("recording insight requests", () => {
   it("saves one UPSTREAM_ERROR row when OpenAI fails", async () => {
     mockCallOpenAIChat.mockRejectedValue(
       new OpenAIError("OpenAI API error 500", {
-        model: "gpt-4o-mini",
+        model: "gpt-6-luna",
         durationMs: 300,
         httpStatus: 500,
         usage: null,

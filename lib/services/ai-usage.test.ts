@@ -12,8 +12,8 @@ import { recordAiCall } from "@/lib/services/ai-usage";
 
 const RESULT = {
   content: "Dana, you earned $812.40 on Friday.",
-  model: "gpt-4o-mini",
-  usage: { promptTokens: 10_000, cachedTokens: 2000, completionTokens: 100 },
+  model: "gpt-6-luna",
+  usage: { promptTokens: 10_000, cachedTokens: 2000, cacheWriteTokens: 0, completionTokens: 100 },
   durationMs: 1200,
 };
 
@@ -38,11 +38,11 @@ describe("recordAiCall", () => {
         day: new Date("2026-12-19T00:00:00Z"),
         kind: "INSIGHT",
         outcome: "OK",
-        model: "gpt-4o-mini",
+        model: "gpt-6-luna",
         promptTokens: 10_000,
         cachedTokens: 2000,
         completionTokens: 100,
-        costUsd: 0.00141,
+        costUsd: 0.00087,
         durationMs: 1200,
         httpStatus: 200,
         isInternal: false,

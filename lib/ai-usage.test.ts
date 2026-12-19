@@ -21,24 +21,28 @@ const NOTHING_READ: ExtractedShiftFields = {
 };
 
 describe("estimateCostUsd", () => {
-  const million = { promptTokens: 1_000_000, cachedTokens: 0, completionTokens: 0 };
+  const million = { promptTokens: 1_000_000, cachedTokens: 0, cacheWriteTokens: 0, completionTokens: 0 };
 
   it("prices input and output tokens", () => {
-    expect(estimateCostUsd("gpt-4o-mini", million)).toBe(0.15);
-    expect(estimateCostUsd("gpt-4o-mini", { ...million, completionTokens: 1_000_000 })).toBe(0.75);
+    expect(estimateCostUsd("gpt-6-luna", million)).toBe(0.1);
+    expect(estimateCostUsd("gpt-6-luna", { ...million, completionTokens: 1_000_000 })).toBe(0.6);
   });
 
   it("charges cached tokens at the lower rate without counting them twice", () => {
-    expect(estimateCostUsd("gpt-4o-mini", { ...million, cachedTokens: 400_000 })).toBe(0.12);
+    expect(estimateCostUsd("gpt-6-luna", { ...million, cachedTokens: 400_000 })).toBe(0.064);
+  });
+
+  it("charges cache writes at the higher rate without counting them twice", () => {
+    expect(estimateCostUsd("gpt-6-luna", { ...million, cacheWriteTokens: 400_000 })).toBe(0.11);
   });
 
   it("rounds to a millionth of a dollar", () => {
-    const usage = { promptTokens: 25_501, cachedTokens: 0, completionTokens: 20 };
-    expect(estimateCostUsd("gpt-4o-mini", usage)).toBe(0.003837);
+    const usage = { promptTokens: 25_501, cachedTokens: 0, cacheWriteTokens: 0, completionTokens: 20 };
+    expect(estimateCostUsd("gpt-6-luna", usage)).toBe(0.00256);
   });
 
   it("is null for missing usage or an unknown model", () => {
-    expect(estimateCostUsd("gpt-4o-mini", null)).toBeNull();
+    expect(estimateCostUsd("gpt-6-luna", null)).toBeNull();
     expect(estimateCostUsd("some-new-model", million)).toBeNull();
   });
 });

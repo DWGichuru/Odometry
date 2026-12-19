@@ -1,7 +1,7 @@
 import type { AiUsage } from "@/lib/ai-usage";
 
 const OPENAI_API_URL = "https://api.openai.com/v1/chat/completions";
-const MODEL = "gpt-4o-mini";
+const MODEL = "gpt-6-luna";
 
 export interface OpenAIResult {
   content: string;
@@ -36,7 +36,7 @@ interface ChatResponse {
   usage?: {
     prompt_tokens?: number;
     completion_tokens?: number;
-    prompt_tokens_details?: { cached_tokens?: number } | null;
+    prompt_tokens_details?: { cached_tokens?: number; cache_write_tokens?: number } | null;
   } | null;
   error?: { code?: unknown } | null;
 }
@@ -48,6 +48,7 @@ function readUsage(usage: ChatResponse["usage"]): AiUsage | null {
   return {
     promptTokens: usage.prompt_tokens,
     cachedTokens: usage.prompt_tokens_details?.cached_tokens ?? 0,
+    cacheWriteTokens: usage.prompt_tokens_details?.cache_write_tokens ?? 0,
     completionTokens: usage.completion_tokens,
   };
 }
@@ -60,7 +61,7 @@ function errorCode(body: ChatResponse | null): string {
 
 async function sendChat(request: {
   messages: unknown[];
-  max_tokens: number;
+  max_completion_tokens: number;
   temperature: number;
 }): Promise<OpenAIResult> {
   const apiKey = process.env.OPENAI_API_KEY;
@@ -83,7 +84,8 @@ async function sendChat(request: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey}`,
       },
-      body: JSON.stringify({ model: MODEL, ...request }),
+      // Reasoning is on by default and would use up the output limit before the answer.
+      body: JSON.stringify({ model: MODEL, reasoning_effort: "none", ...request }),
     });
     httpStatus = response.status;
     text = await response.text();
@@ -160,7 +162,7 @@ export async function callOpenAIVision(
         ],
       },
     ],
-    max_tokens: 300,
+    max_completion_tokens: 300,
     temperature: 0,
   });
 }
@@ -226,7 +228,7 @@ Each field must be 1-3 sentences of plain, specific advice grounded only in the 
 export async function callOpenAIChat(prompt: string): Promise<OpenAIResult> {
   return sendChat({
     messages: [{ role: "user", content: prompt }],
-    max_tokens: 500,
+    max_completion_tokens: 500,
     temperature: 0.65,
   });
 }

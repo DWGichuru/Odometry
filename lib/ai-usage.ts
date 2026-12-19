@@ -5,6 +5,8 @@ export interface AiUsage {
   promptTokens: number;
   /** Part of `promptTokens`, not on top of it. */
   cachedTokens: number;
+  /** Also part of `promptTokens`. */
+  cacheWriteTokens: number;
   completionTokens: number;
 }
 
@@ -12,8 +14,11 @@ export interface AiUsage {
  * US dollars per million tokens, checked 2026-12-19:
  * https://developers.openai.com/api/docs/pricing
  */
-const PRICES: Record<string, { input: number; cachedInput: number; output: number }> = {
-  "gpt-4o-mini": { input: 0.15, cachedInput: 0.075, output: 0.6 },
+const PRICES: Record<
+  string,
+  { input: number; cachedInput: number; cacheWrite: number; output: number }
+> = {
+  "gpt-6-luna": { input: 0.1, cachedInput: 0.01, cacheWrite: 0.125, output: 0.5 },
 };
 
 /** Null when the cost can't be estimated, so it is never mistaken for a free request. */
@@ -22,8 +27,9 @@ export function estimateCostUsd(model: string, usage: AiUsage | null): number | 
   if (!price || !usage) return null;
 
   const micros =
-    (usage.promptTokens - usage.cachedTokens) * price.input +
+    (usage.promptTokens - usage.cachedTokens - usage.cacheWriteTokens) * price.input +
     usage.cachedTokens * price.cachedInput +
+    usage.cacheWriteTokens * price.cacheWrite +
     usage.completionTokens * price.output;
   return Math.round(micros) / 1_000_000;
 }

@@ -91,7 +91,7 @@ describe("OpenAI requests", () => {
   const USAGE = {
     prompt_tokens: 2900,
     completion_tokens: 12,
-    prompt_tokens_details: { cached_tokens: 1024 },
+    prompt_tokens_details: { cached_tokens: 1024, cache_write_tokens: 1800 },
   };
 
   async function failedCall(): Promise<OpenAIError> {
@@ -112,31 +112,47 @@ describe("OpenAI requests", () => {
   });
 
   it("returns the answer with its usage and duration", async () => {
-    reply({ model: "gpt-4o-mini-2024-07-18", choices: [{ message: { content: "{}" } }], usage: USAGE });
+    reply({ model: "gpt-6-luna-2026-11-01", choices: [{ message: { content: "{}" } }], usage: USAGE });
 
     expect(await callOpenAIChat("hi")).toEqual({
       content: "{}",
-      model: "gpt-4o-mini",
-      usage: { promptTokens: 2900, cachedTokens: 1024, completionTokens: 12 },
+      model: "gpt-6-luna",
+      usage: {
+        promptTokens: 2900,
+        cachedTokens: 1024,
+        cacheWriteTokens: 1800,
+        completionTokens: 12,
+      },
       durationMs: expect.any(Number),
     });
     expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({
-      model: "gpt-4o-mini",
+      model: "gpt-6-luna",
       messages: [{ role: "user", content: "hi" }],
-      max_tokens: 500,
+      reasoning_effort: "none",
+      max_completion_tokens: 500,
       temperature: 0.65,
     });
   });
 
-  it("sends photos with the same settings as before", async () => {
+  it("sends photos with reasoning off and no randomness", async () => {
     reply({ choices: [{ message: { content: "{}" } }] });
     await callOpenAIOdometerVision("aGVsbG8=");
 
     const body = JSON.parse(mockFetch.mock.calls[0][1].body);
-    expect(body).toMatchObject({ model: "gpt-4o-mini", max_tokens: 300, temperature: 0 });
-    expect(body.messages[0].content[1]).toEqual({
-      type: "image_url",
-      image_url: { url: "data:image/jpeg;base64,aGVsbG8=" },
+    expect(body).toEqual({
+      model: "gpt-6-luna",
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: expect.stringContaining("odometer reader") },
+            { type: "image_url", image_url: { url: "data:image/jpeg;base64,aGVsbG8=" } },
+          ],
+        },
+      ],
+      reasoning_effort: "none",
+      max_completion_tokens: 300,
+      temperature: 0,
     });
   });
 

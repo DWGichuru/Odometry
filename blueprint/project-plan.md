@@ -85,7 +85,7 @@ user row does not expose credentials or grant paid access.
 | Framework   | **Next.js (React 19)**                                                          |
 | Language    | TypeScript                                                                      |
 | Database    | Neon PostgreSQL + Prisma ORM                                                    |
-| AI / Vision | OpenAI GPT4-0 mini (vision) via API key, for screenshot and odometer extraction |
+| AI / Vision | OpenAI GPT-6 Luna (vision) via API key, for screenshot and odometer extraction  |
 | Caching     | Redis (optional)                                                                |
 | CSS/UI      | Tailwind CSS v4 + ShadCN                                                        |
 | Auth        | NextAuth v5 (email + Google)                                                    |

@@ -30,7 +30,7 @@ odometer photos and no typing at all.
 | Language | TypeScript, strict mode |
 | Database | Neon PostgreSQL + Prisma ORM |
 | Auth | NextAuth v5 (email/password) |
-| Vision extraction | OpenAI GPT-4o mini |
+| Vision extraction | OpenAI GPT-6 Luna |
 | Billing | Stripe |
 | Styling | Tailwind CSS v4 |
 | Hosting | Vercel |
