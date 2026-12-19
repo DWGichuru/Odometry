@@ -1,10 +1,11 @@
 import { prisma } from "@/lib/prisma";
-import { callOpenAIChat, buildInsightsPrompt } from "@/lib/openai";
+import { callOpenAIChat, buildInsightsPrompt, type OpenAIResult } from "@/lib/openai";
 import { parseInsightsResponse } from "@/lib/insights-parser";
 import { alertOnFailure } from "@/lib/alert";
 import { MIN_SHIFTS, MONTHLY_CAP, startOfMonthUTC } from "@/lib/insight-limits";
 import { EARNINGS_INCLUDE } from "@/lib/shift-earnings";
 import { requireSubscription } from "@/lib/services/access";
+import { recordAiCall, recordFailedAiCall } from "@/lib/services/ai-usage";
 import { fail, type ServiceFailure } from "@/lib/services/result";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -76,20 +77,22 @@ export async function generateTrendInsights(
 
   const unavailable = fail("UPSTREAM_ERROR", "Could not generate insights right now. Try again later.");
 
-  let rawResponse: string;
+  let response: OpenAIResult;
   try {
-    rawResponse = await callOpenAIChat(prompt);
+    response = await callOpenAIChat(prompt);
   } catch (e) {
     await alertOnFailure("Trend insights generation failed", e);
+    await recordFailedAiCall(userId, "INSIGHT", e);
     return unavailable;
   }
 
-  const parsed = parseInsightsResponse(rawResponse);
+  const parsed = parseInsightsResponse(response.content);
+  await recordAiCall(userId, "INSIGHT", parsed ? "OK" : "PARSE_FAILED", response);
   if (!parsed) {
     // The response can quote the driver's name and earnings, so report only its size.
     await alertOnFailure(
       "Trend insights response failed to parse",
-      new Error(`Unexpected AI response format (${rawResponse.length} characters)`),
+      new Error(`Unexpected AI response format (${response.content.length} characters)`),
     );
     return unavailable;
   }

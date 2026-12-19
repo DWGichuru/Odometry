@@ -27,6 +27,14 @@ export interface SnapshotDimensions {
   paying_by_provider: "STRIPE" | "APPLE";
 }
 
+/** Totaled from finished days of `AiCall`. A finished day with no row had no requests. */
+export const AI_METRICS = {
+  /** Dimension `<kind>:<outcome>`. Leaves out internal accounts. */
+  calls: "ai_calls",
+  /** Dimension is the kind, or INTERNAL, so all dimensions together match what OpenAI bills. */
+  cost: "ai_cost_usd",
+} as const;
+
 type MetricPoint<Dimensions> = {
   [M in keyof Dimensions]: { day: Date; metric: M; dimension: Dimensions[M]; value: number };
 }[keyof Dimensions];

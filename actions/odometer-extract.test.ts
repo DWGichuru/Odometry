@@ -5,6 +5,7 @@ const { mockPrisma, mockCallOpenAIOdometerVision } = vi.hoisted(() => ({
     subscription: { findUnique: vi.fn() },
     user: { findUnique: vi.fn() },
     shift: { findFirst: vi.fn() },
+    aiCall: { create: vi.fn() },
   },
   mockCallOpenAIOdometerVision: vi.fn(),
 }));
@@ -17,12 +18,22 @@ vi.mock("@/auth", () => ({
   auth: vi.fn(),
 }));
 
-vi.mock("@/lib/openai", () => ({
+vi.mock("@/lib/openai", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/openai")>()),
   callOpenAIOdometerVision: mockCallOpenAIOdometerVision,
 }));
 
 import { auth } from "@/auth";
 import { extractOdometerFromPhoto } from "@/actions/odometer-extract";
+
+function answer(content: string) {
+  return {
+    content,
+    model: "gpt-4o-mini",
+    usage: { promptTokens: 1000, cachedTokens: 0, completionTokens: 100 },
+    durationMs: 1200,
+  };
+}
 
 function mockAuth(userId: string | null) {
   vi.mocked(auth).mockResolvedValue(userId ? { user: { id: userId } } : null);
@@ -34,7 +45,7 @@ function mockLifetimeFreeUser(distanceUnit: "KM" | "MI") {
     freeTrialEndsAt: new Date(),
     isLifetimeFree: true,
   });
-  vi.mocked(mockPrisma.user.findUnique).mockResolvedValue({ distanceUnit });
+  vi.mocked(mockPrisma.user.findUnique).mockResolvedValue({ distanceUnit, email: "dana@example.com" });
   vi.mocked(mockPrisma.shift.findFirst).mockResolvedValue(null);
 }
 
@@ -47,7 +58,7 @@ describe("extractOdometerFromPhoto - unit conversion", () => {
     mockAuth("user-1");
     mockLifetimeFreeUser("KM");
     mockCallOpenAIOdometerVision.mockResolvedValue(
-      JSON.stringify({ reading: 100000, unit: "mi" }),
+      answer(JSON.stringify({ reading: 100000, unit: "mi" })),
     );
 
     const result = await extractOdometerFromPhoto("base64data");
@@ -63,7 +74,7 @@ describe("extractOdometerFromPhoto - unit conversion", () => {
     mockAuth("user-1");
     mockLifetimeFreeUser("MI");
     mockCallOpenAIOdometerVision.mockResolvedValue(
-      JSON.stringify({ reading: 50000, unit: null }),
+      answer(JSON.stringify({ reading: 50000, unit: null })),
     );
 
     const result = await extractOdometerFromPhoto("base64data");
@@ -79,7 +90,7 @@ describe("extractOdometerFromPhoto - unit conversion", () => {
     mockAuth("user-1");
     mockLifetimeFreeUser("MI");
     mockCallOpenAIOdometerVision.mockResolvedValue(
-      JSON.stringify({ reading: 48231, unit: "km" }),
+      answer(JSON.stringify({ reading: 48231, unit: "km" })),
     );
 
     const result = await extractOdometerFromPhoto("base64data");
@@ -95,7 +106,7 @@ describe("extractOdometerFromPhoto - unit conversion", () => {
     mockLifetimeFreeUser("MI");
     mockPrisma.shift.findFirst.mockResolvedValue({ endOdometer: 16095.01 });
     mockCallOpenAIOdometerVision.mockResolvedValue(
-      JSON.stringify({ reading: 10001, unit: "mi" }),
+      answer(JSON.stringify({ reading: 10001, unit: "mi" })),
     );
 
     const result = await extractOdometerFromPhoto("base64data");

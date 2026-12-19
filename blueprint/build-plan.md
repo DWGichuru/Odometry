@@ -50,7 +50,7 @@
     - [x] 21b-1. Record changes - save every Stripe and Apple change as it happens, with amount and end reason, plus anonymous monthly counts that survive account deletion
     - [x] 21b-2. Backfill - skipped on 2026-12-18, not built: there were no paying customers before 21b-1, so there is no history to recover
     - [ ] 21b-3. Churn and revenue on `/admin` - churn, recovery from failed payments, drivers who turned off renewal, and past MRR
-  - [ ] 21c. AI usage tracking - record outcome, tokens, cost, and duration for each AI call without photos, prompts, or user IDs
+  - [x] 21c. AI usage tracking - record outcome, tokens, cost, and duration for each AI call without photos, prompts, or user IDs
   - [ ] 21d. Error tracking - daily error counts by type, including unhandled API and page errors, with personal data kept out
 - [ ] 22. **Outside data on the admin dashboard** - bring in the revenue and cost figures only vendors hold (plan: `blueprint/reference/admin-dashboard/02-outside-sources-plan.md`)
   - [ ] 22a. Vendor links - a card on `/admin` linking to App Store Connect, Vercel, Resend, Stripe, and OpenAI, saying what to check in each

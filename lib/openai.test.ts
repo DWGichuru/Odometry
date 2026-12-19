@@ -1,5 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { buildInsightsPrompt } from "@/lib/openai";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  buildInsightsPrompt,
+  callOpenAIChat,
+  callOpenAIOdometerVision,
+  OpenAIError,
+} from "@/lib/openai";
 
 const SHIFTS = [
   {
@@ -74,5 +79,113 @@ describe("buildInsightsPrompt", () => {
 
     expect(prompt).toMatch(/critical/i);
     expect(prompt).toMatch(/honest/i);
+  });
+});
+
+describe("OpenAI requests", () => {
+  const mockFetch = vi.fn();
+  const reply = (body: unknown, status = 200) =>
+    mockFetch.mockResolvedValue(
+      new Response(typeof body === "string" ? body : JSON.stringify(body), { status }),
+    );
+  const USAGE = {
+    prompt_tokens: 2900,
+    completion_tokens: 12,
+    prompt_tokens_details: { cached_tokens: 1024 },
+  };
+
+  async function failedCall(): Promise<OpenAIError> {
+    const error = await callOpenAIChat("secret prompt").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(OpenAIError);
+    return error as OpenAIError;
+  }
+
+  beforeEach(() => {
+    mockFetch.mockReset();
+    vi.stubGlobal("fetch", mockFetch);
+    vi.stubEnv("OPENAI_API_KEY", "test-key");
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("returns the answer with its usage and duration", async () => {
+    reply({ model: "gpt-4o-mini-2024-07-18", choices: [{ message: { content: "{}" } }], usage: USAGE });
+
+    expect(await callOpenAIChat("hi")).toEqual({
+      content: "{}",
+      model: "gpt-4o-mini",
+      usage: { promptTokens: 2900, cachedTokens: 1024, completionTokens: 12 },
+      durationMs: expect.any(Number),
+    });
+    expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({
+      model: "gpt-4o-mini",
+      messages: [{ role: "user", content: "hi" }],
+      max_tokens: 500,
+      temperature: 0.65,
+    });
+  });
+
+  it("sends photos with the same settings as before", async () => {
+    reply({ choices: [{ message: { content: "{}" } }] });
+    await callOpenAIOdometerVision("aGVsbG8=");
+
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body);
+    expect(body).toMatchObject({ model: "gpt-4o-mini", max_tokens: 300, temperature: 0 });
+    expect(body.messages[0].content[1]).toEqual({
+      type: "image_url",
+      image_url: { url: "data:image/jpeg;base64,aGVsbG8=" },
+    });
+  });
+
+  it("returns null usage when OpenAI leaves it out", async () => {
+    reply({ choices: [{ message: { content: "{}" } }] });
+    expect((await callOpenAIChat("hi")).usage).toBeNull();
+  });
+
+  it("reports an HTTP error by status and code, without its message", async () => {
+    reply({ error: { code: "insufficient_quota", message: "secret body" } }, 429);
+    const error = await failedCall();
+    expect(error.message).toBe("OpenAI API error 429 (insufficient_quota)");
+    expect(error.call).toMatchObject({ httpStatus: 429, usage: null });
+    expect(JSON.stringify(error)).not.toContain("secret");
+  });
+
+  it.each([{ error: { code: "Secret body text" } }, { error: { code: 5 } }, "<html>secret</html>"])(
+    "leaves out an error code that could be free text: %j",
+    async (body) => {
+      reply(body, 500);
+      expect((await failedCall()).message).toBe("OpenAI API error 500");
+    },
+  );
+
+  it("reports a network error without its details", async () => {
+    mockFetch.mockRejectedValue(new TypeError("fetch failed for secret"));
+    const error = await failedCall();
+    expect(error.message).toBe("OpenAI request failed: TypeError");
+    expect(error.call.httpStatus).toBeNull();
+  });
+
+  it.each(["secret, not JSON", "null"])("rejects the body %j", async (body) => {
+    reply(body);
+    const error = await failedCall();
+    expect(error.message).toBe("OpenAI returned a response that isn't JSON");
+    expect(error.call.httpStatus).toBe(200);
+  });
+
+  it("keeps the usage of an empty answer, which is still billed", async () => {
+    reply({ choices: [{ message: { content: null } }], usage: USAGE });
+    const error = await failedCall();
+    expect(error.message).toBe("OpenAI returned an empty response");
+    expect(error.call.usage).toMatchObject({ promptTokens: 2900 });
+  });
+
+  it("sends nothing, and isn't an OpenAIError, when the key is missing", async () => {
+    vi.stubEnv("OPENAI_API_KEY", "");
+    const error = await callOpenAIChat("hi").catch((e: unknown) => e);
+    expect(error).not.toBeInstanceOf(OpenAIError);
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 });

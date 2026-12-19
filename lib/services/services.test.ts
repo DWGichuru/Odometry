@@ -12,7 +12,8 @@ const { mockPrisma } = vi.hoisted(() => ({
       updateMany: vi.fn(),
       deleteMany: vi.fn(),
     },
-    shift: { create: vi.fn(), update: vi.fn() },
+    shift: { create: vi.fn(), update: vi.fn(), findFirst: vi.fn() },
+    aiCall: { create: vi.fn() },
     shiftEarning: { deleteMany: vi.fn(), createMany: vi.fn() },
     insight: { count: vi.fn() },
     $transaction: vi.fn(),
@@ -22,7 +23,8 @@ const { mockPrisma } = vi.hoisted(() => ({
 
 vi.mock("@/lib/prisma", () => ({ prisma: mockPrisma }));
 vi.mock("@/lib/alert", () => ({ alertOnFailure: vi.fn() }));
-vi.mock("@/lib/openai", () => ({
+vi.mock("@/lib/openai", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/openai")>()),
   callOpenAIVision: vi.fn(),
   callOpenAIOdometerVision: vi.fn(),
 }));
@@ -42,10 +44,16 @@ import {
   extractShiftFromScreenshot,
   readImageFile,
 } from "@/lib/services/extraction";
-import { callOpenAIOdometerVision, callOpenAIVision } from "@/lib/openai";
+import { callOpenAIOdometerVision, callOpenAIVision, OpenAIError } from "@/lib/openai";
 
 const ACTIVE = { status: "active", freeTrialEndsAt: new Date(0), isLifetimeFree: false };
 const EXPIRED = { status: "canceled", freeTrialEndsAt: new Date(0), isLifetimeFree: false };
+const answer = (content: string) => ({
+  content,
+  model: "gpt-4o-mini",
+  usage: { promptTokens: 25_000, cachedTokens: 0, completionTokens: 20 },
+  durationMs: 1200,
+});
 const NO_FIELDS = { date: null, lines: [{ platform: Platform.UBER, amountEarned: 0, tripsCompleted: 0 }] };
 const TZ = "America/Los_Angeles";
 
@@ -268,7 +276,7 @@ describe("extractShiftFromScreenshot", () => {
 
   it("UNPROCESSABLE when the model reads nothing from the image", async () => {
     vi.mocked(callOpenAIVision).mockResolvedValue(
-      JSON.stringify({ date: null, platform: null, startTime: "lunch", tripsCompleted: null }),
+      answer(JSON.stringify({ date: null, platform: null, startTime: "lunch", tripsCompleted: null })),
     );
     expect(await extractShiftFromScreenshot("user-1", screenshot(), "")).toEqual({
       code: "UNPROCESSABLE",
@@ -277,7 +285,7 @@ describe("extractShiftFromScreenshot", () => {
   });
 
   it("returns the fields when at least one was read", async () => {
-    vi.mocked(callOpenAIVision).mockResolvedValue(JSON.stringify({ amountEarned: 42.5 }));
+    vi.mocked(callOpenAIVision).mockResolvedValue(answer(JSON.stringify({ amountEarned: 42.5 })));
     expect(await extractShiftFromScreenshot("user-1", screenshot(), "100")).toMatchObject({
       success: true,
       data: { amountEarned: 42.5, date: null, startOdometer: "100" },
@@ -304,6 +312,80 @@ describe("extractOdometerFromPhoto", () => {
       error: "Couldn't read the odometer right now. Try again or type it in.",
     });
     expect(JSON.stringify(result)).not.toContain("secret body");
+  });
+});
+
+describe("recording AI requests", () => {
+  const screenshot = () => new File([new Uint8Array([1, 2, 3])], "earnings.png", { type: "image/png" });
+  const savedRows = () => mockPrisma.aiCall.create.mock.calls.map(([{ data }]) => data);
+  const upstream = new OpenAIError("OpenAI API error 429", {
+    model: "gpt-4o-mini",
+    durationMs: 300,
+    httpStatus: 429,
+    usage: null,
+  });
+
+  beforeEach(() => {
+    mockPrisma.user.findUnique.mockReset().mockResolvedValue({ email: "dana@example.com", distanceUnit: "KM" });
+    mockPrisma.shift.findFirst.mockReset().mockResolvedValue(null);
+    mockPrisma.aiCall.create.mockReset().mockResolvedValue({});
+  });
+
+  it.each([
+    ["OK", '{"amountEarned": 42.5, "tripsCompleted": 6}'],
+    ["LOW_CONFIDENCE", '{"amountEarned": 42.5}'],
+    ["UNREADABLE", '{"amountEarned": null}'],
+    ["PARSE_FAILED", "Sorry, I can't read that."],
+  ])("saves one %s row for a screenshot", async (outcome, content) => {
+    vi.mocked(callOpenAIVision).mockResolvedValue(answer(content));
+    await extractShiftFromScreenshot("user-1", screenshot(), "");
+    expect(savedRows()).toEqual([expect.objectContaining({ kind: "SCREENSHOT", outcome })]);
+  });
+
+  it.each([
+    ["OK", '{"reading": 48231, "unit": "km"}'],
+    ["LOW_CONFIDENCE", '{"reading": 120, "unit": "km"}'],
+    ["IMPLAUSIBLE", '{"reading": -5, "unit": "km"}'],
+    ["UNREADABLE", '{"reading": null, "unit": null}'],
+    ["PARSE_FAILED", "No odometer here."],
+  ])("saves one %s row for an odometer photo", async (outcome, content) => {
+    vi.mocked(callOpenAIOdometerVision).mockResolvedValue(answer(content));
+    await extractOdometerFromPhoto("user-1", "aGVsbG8=");
+    expect(savedRows()).toEqual([expect.objectContaining({ kind: "ODOMETER", outcome })]);
+  });
+
+  it("saves one UPSTREAM_ERROR row when OpenAI fails", async () => {
+    vi.mocked(callOpenAIVision).mockRejectedValue(upstream);
+    vi.mocked(callOpenAIOdometerVision).mockRejectedValue(upstream);
+    await extractShiftFromScreenshot("user-1", screenshot(), "");
+    await extractOdometerFromPhoto("user-1", "aGVsbG8=");
+    expect(savedRows()).toEqual(
+      ["SCREENSHOT", "ODOMETER"].map((kind) =>
+        expect.objectContaining({ kind, outcome: "UPSTREAM_ERROR", httpStatus: 429, costUsd: null }),
+      ),
+    );
+  });
+
+  it("saves nothing when no request was sent", async () => {
+    vi.mocked(callOpenAIVision).mockRejectedValue(new Error("OPENAI_API_KEY is not configured"));
+    await extractShiftFromScreenshot("user-1", screenshot(), "");
+    mockPrisma.subscription.findUnique.mockResolvedValue(EXPIRED);
+    await extractOdometerFromPhoto("user-1", "aGVsbG8=");
+    expect(savedRows()).toEqual([]);
+  });
+
+  it("doesn't call OpenAI when the last shift can't be read", async () => {
+    mockPrisma.shift.findFirst.mockRejectedValue(new Error("db down"));
+    await expect(extractOdometerFromPhoto("user-1", "aGVsbG8=")).rejects.toThrow("db down");
+    expect(callOpenAIOdometerVision).not.toHaveBeenCalled();
+  });
+
+  it("returns the same result when the row can't be saved", async () => {
+    vi.mocked(callOpenAIOdometerVision).mockResolvedValue(answer('{"reading": 48231, "unit": "km"}'));
+    const expected = await extractOdometerFromPhoto("user-1", "aGVsbG8=");
+    mockPrisma.aiCall.create.mockRejectedValue(new Error("db down"));
+    expect(await extractOdometerFromPhoto("user-1", "aGVsbG8=")).toEqual(expected);
+    expect(expected).toMatchObject({ success: true });
   });
 });
 

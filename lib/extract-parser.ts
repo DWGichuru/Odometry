@@ -1,3 +1,4 @@
+import { parseJsonObject } from "@/lib/ai-response";
 import { isCalendarDate } from "@/lib/shift-time";
 import { Platform } from "@/types/shift";
 
@@ -69,16 +70,6 @@ function roundOrNull(value: number | null): number | null {
   return value === null ? null : Math.round(value);
 }
 
-function stripCodeFences(raw: string): string {
-  let text = raw.trim();
-  const fencePattern = /^```(?:json)?\s*\n?([\s\S]*?)\n?```$/;
-  const match = text.match(fencePattern);
-  if (match) {
-    text = match[1].trim();
-  }
-  return text;
-}
-
 export function parseExtractionResponse(rawJson: string): ExtractedShiftFields {
   const empty: ExtractedShiftFields = {
     date: null,
@@ -90,20 +81,8 @@ export function parseExtractionResponse(rawJson: string): ExtractedShiftFields {
     endOdometer: null,
   };
 
-  if (!rawJson || !rawJson.trim()) return empty;
-
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(stripCodeFences(rawJson));
-  } catch {
-    return empty;
-  }
-
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-    return empty;
-  }
-
-  const obj = parsed as Record<string, unknown>;
+  const obj = parseJsonObject(rawJson);
+  if (!obj) return empty;
 
   return {
     date: parseDate(obj.date),

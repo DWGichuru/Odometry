@@ -1,5 +1,113 @@
+import type { AiUsage } from "@/lib/ai-usage";
+
 const OPENAI_API_URL = "https://api.openai.com/v1/chat/completions";
 const MODEL = "gpt-4o-mini";
+
+export interface OpenAIResult {
+  content: string;
+  model: string;
+  /** Null if OpenAI didn't report it. */
+  usage: AiUsage | null;
+  durationMs: number;
+}
+
+interface FailedCall {
+  model: string;
+  durationMs: number;
+  /** Null when there was no response. */
+  httpStatus: number | null;
+  /** Set when a response with no answer was still billed. */
+  usage: AiUsage | null;
+}
+
+/** A request that was sent and failed. Never holds the response text, which can quote the input. */
+export class OpenAIError extends Error {
+  constructor(
+    message: string,
+    readonly call: FailedCall,
+  ) {
+    super(message);
+    this.name = "OpenAIError";
+  }
+}
+
+interface ChatResponse {
+  choices?: { message?: { content?: string | null } }[];
+  usage?: {
+    prompt_tokens?: number;
+    completion_tokens?: number;
+    prompt_tokens_details?: { cached_tokens?: number } | null;
+  } | null;
+  error?: { code?: unknown } | null;
+}
+
+function readUsage(usage: ChatResponse["usage"]): AiUsage | null {
+  if (typeof usage?.prompt_tokens !== "number" || typeof usage.completion_tokens !== "number") {
+    return null;
+  }
+  return {
+    promptTokens: usage.prompt_tokens,
+    cachedTokens: usage.prompt_tokens_details?.cached_tokens ?? 0,
+    completionTokens: usage.completion_tokens,
+  };
+}
+
+/** OpenAI's short code, such as "insufficient_quota". Anything else could be free text. */
+function errorCode(body: ChatResponse | null): string {
+  const code = body?.error?.code;
+  return typeof code === "string" && /^[a-z0-9_]+$/.test(code) ? ` (${code})` : "";
+}
+
+async function sendChat(request: {
+  messages: unknown[];
+  max_tokens: number;
+  temperature: number;
+}): Promise<OpenAIResult> {
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) {
+    throw new Error("OPENAI_API_KEY is not configured");
+  }
+
+  const startedAt = performance.now();
+  let httpStatus: number | null = null;
+  const elapsed = () => Math.round(performance.now() - startedAt);
+  const failure = (message: string, usage: AiUsage | null = null) =>
+    new OpenAIError(message, { model: MODEL, durationMs: elapsed(), httpStatus, usage });
+
+  let response: Response;
+  let text: string;
+  try {
+    response = await fetch(OPENAI_API_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({ model: MODEL, ...request }),
+    });
+    httpStatus = response.status;
+    text = await response.text();
+  } catch (err) {
+    const name = err instanceof Error ? err.name : "unknown error";
+    throw failure(`OpenAI request failed: ${name}`);
+  }
+
+  let data: ChatResponse | null = null;
+  try {
+    data = JSON.parse(text) as ChatResponse | null;
+  } catch {
+    // Handled below: an error page or a cut-off body isn't JSON.
+  }
+
+  if (!response.ok) throw failure(`OpenAI API error ${response.status}${errorCode(data)}`);
+  if (!data) throw failure("OpenAI returned a response that isn't JSON");
+
+  const usage = readUsage(data.usage);
+  const content = data.choices?.[0]?.message?.content;
+  if (!content) throw failure("OpenAI returned an empty response", usage);
+
+  return { content, model: MODEL, usage, durationMs: elapsed() };
+}
 
 function buildScreenshotExtractionPrompt(today: string): string {
   return `You are a shift data extractor. Extract the following fields from this rideshare earnings screenshot. Return ONLY a valid JSON object, no other text, no markdown, no explanation:
@@ -36,57 +144,28 @@ export async function callOpenAIVision(
   prompt: string = buildScreenshotExtractionPrompt(
     new Date().toISOString().slice(0, 10),
   ),
-): Promise<string> {
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) {
-    throw new Error("OPENAI_API_KEY is not configured");
-  }
-
-  const response = await fetch(OPENAI_API_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      messages: [
-        {
-          role: "user",
-          content: [
-            { type: "text", text: prompt },
-            {
-              type: "image_url",
-              image_url: {
-                url: `data:image/jpeg;base64,${imageBase64}`,
-              },
+): Promise<OpenAIResult> {
+  return sendChat({
+    messages: [
+      {
+        role: "user",
+        content: [
+          { type: "text", text: prompt },
+          {
+            type: "image_url",
+            image_url: {
+              url: `data:image/jpeg;base64,${imageBase64}`,
             },
-          ],
-        },
-      ],
-      max_tokens: 300,
-      temperature: 0,
-    }),
+          },
+        ],
+      },
+    ],
+    max_tokens: 300,
+    temperature: 0,
   });
-
-  if (!response.ok) {
-    const body = await response.text();
-    throw new Error(`OpenAI API error ${response.status}: ${body}`);
-  }
-
-  const data = (await response.json()) as {
-    choices: { message: { content: string } }[];
-  };
-
-  const content = data.choices?.[0]?.message?.content;
-  if (!content) {
-    throw new Error("OpenAI returned an empty response");
-  }
-
-  return content;
 }
 
-export async function callOpenAIOdometerVision(imageBase64: string): Promise<string> {
+export async function callOpenAIOdometerVision(imageBase64: string): Promise<OpenAIResult> {
   return callOpenAIVision(imageBase64, ODOMETER_EXTRACTION_PROMPT);
 }
 
@@ -144,39 +223,10 @@ Return ONLY a valid JSON object, no other text, no markdown, no explanation:
 Each field must be 1-3 sentences of plain, specific advice grounded only in the data above, written directly to them - honest and critical where the data calls for it, encouraging where it's earned. Do not invent numbers not supported by the data.`;
 }
 
-export async function callOpenAIChat(prompt: string): Promise<string> {
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) {
-    throw new Error("OPENAI_API_KEY is not configured");
-  }
-
-  const response = await fetch(OPENAI_API_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      messages: [{ role: "user", content: prompt }],
-      max_tokens: 500,
-      temperature: 0.65,
-    }),
+export async function callOpenAIChat(prompt: string): Promise<OpenAIResult> {
+  return sendChat({
+    messages: [{ role: "user", content: prompt }],
+    max_tokens: 500,
+    temperature: 0.65,
   });
-
-  if (!response.ok) {
-    const body = await response.text();
-    throw new Error(`OpenAI API error ${response.status}: ${body}`);
-  }
-
-  const data = (await response.json()) as {
-    choices: { message: { content: string } }[];
-  };
-
-  const content = data.choices?.[0]?.message?.content;
-  if (!content) {
-    throw new Error("OpenAI returned an empty response");
-  }
-
-  return content;
 }

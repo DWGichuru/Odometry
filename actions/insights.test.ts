@@ -5,6 +5,7 @@ const { mockPrisma, mockCallOpenAIChat } = vi.hoisted(() => ({
     subscription: { findUnique: vi.fn() },
     shift: { findMany: vi.fn() },
     user: { findUnique: vi.fn() },
+    aiCall: { create: vi.fn() },
     insight: { count: vi.fn(), create: vi.fn(), findFirst: vi.fn() },
   },
   mockCallOpenAIChat: vi.fn(),
@@ -25,6 +26,16 @@ vi.mock("@/lib/openai", async (importOriginal) => {
 
 import { auth } from "@/auth";
 import { generateTrendInsights, getInsightsStatus } from "@/actions/insights";
+import { OpenAIError } from "@/lib/openai";
+
+function answer(content: string) {
+  return {
+    content,
+    model: "gpt-4o-mini",
+    usage: { promptTokens: 1000, cachedTokens: 0, completionTokens: 100 },
+    durationMs: 1200,
+  };
+}
 
 function mockAuth(userId: string | null) {
   vi.mocked(auth).mockResolvedValue(userId ? { user: { id: userId } } : null);
@@ -68,9 +79,9 @@ describe("generateTrendInsights", () => {
     mockActiveSubscription();
     mockPrisma.insight.count.mockResolvedValue(0);
     mockPrisma.shift.findMany.mockResolvedValue(makeShifts(5));
-    mockPrisma.user.findUnique.mockResolvedValue({ name: "Dana" });
+    mockPrisma.user.findUnique.mockResolvedValue({ name: "Dana", email: "dana@example.com" });
     const response = "Dana, you earned $812.40 on Friday.";
-    mockCallOpenAIChat.mockResolvedValue(response);
+    mockCallOpenAIChat.mockResolvedValue(answer(response));
     vi.stubEnv("SLACK_ALERT_WEBHOOK_URL", "https://slack.test/webhook");
     const fetchMock = vi.fn().mockResolvedValue(new Response("ok"));
     vi.stubGlobal("fetch", fetchMock);
@@ -154,7 +165,7 @@ describe("generateTrendInsights", () => {
     mockActiveSubscription();
     mockPrisma.insight.count.mockResolvedValue(2);
     mockPrisma.shift.findMany.mockResolvedValue(makeShifts(5));
-    mockCallOpenAIChat.mockResolvedValue(VALID_RESPONSE);
+    mockCallOpenAIChat.mockResolvedValue(answer(VALID_RESPONSE));
 
     const now = new Date("2026-07-22T12:00:00Z");
     vi.setSystemTime(now);
@@ -211,7 +222,7 @@ describe("generateTrendInsights", () => {
     mockActiveSubscription();
     mockPrisma.insight.count.mockResolvedValue(0);
     mockPrisma.shift.findMany.mockResolvedValue(makeShifts(5));
-    mockCallOpenAIChat.mockResolvedValue("not valid json");
+    mockCallOpenAIChat.mockResolvedValue(answer("not valid json"));
 
     const result = await generateTrendInsights();
 
@@ -219,6 +230,58 @@ describe("generateTrendInsights", () => {
       error: "Could not generate insights right now. Try again later.",
     });
     expect(mockPrisma.insight.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("recording insight requests", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockAuth("user-1");
+    mockActiveSubscription();
+    mockPrisma.insight.count.mockResolvedValue(0);
+    mockPrisma.shift.findMany.mockResolvedValue(makeShifts(5));
+    mockPrisma.user.findUnique.mockResolvedValue({ name: "Dana", email: "dana@example.com" });
+  });
+
+  const savedRows = () => mockPrisma.aiCall.create.mock.calls.map(([{ data }]) => data);
+
+  it("saves one OK row, even if the insight itself can't be saved", async () => {
+    mockCallOpenAIChat.mockResolvedValue(answer(VALID_RESPONSE));
+    mockPrisma.insight.create.mockRejectedValue(new Error("db down"));
+    await expect(generateTrendInsights()).rejects.toThrow("db down");
+    expect(savedRows()).toEqual([expect.objectContaining({ kind: "INSIGHT", outcome: "OK" })]);
+  });
+
+  it.each(["not valid json", '{"bestTimes": "Fridays."}'])(
+    "saves one PARSE_FAILED row for %j",
+    async (content) => {
+      mockCallOpenAIChat.mockResolvedValue(answer(content));
+      await generateTrendInsights();
+      expect(savedRows()).toEqual([
+        expect.objectContaining({ kind: "INSIGHT", outcome: "PARSE_FAILED" }),
+      ]);
+    },
+  );
+
+  it("saves one UPSTREAM_ERROR row when OpenAI fails", async () => {
+    mockCallOpenAIChat.mockRejectedValue(
+      new OpenAIError("OpenAI API error 500", {
+        model: "gpt-4o-mini",
+        durationMs: 300,
+        httpStatus: 500,
+        usage: null,
+      }),
+    );
+    await generateTrendInsights();
+    expect(savedRows()).toEqual([
+      expect.objectContaining({ kind: "INSIGHT", outcome: "UPSTREAM_ERROR", httpStatus: 500 }),
+    ]);
+  });
+
+  it("saves nothing when the monthly cap stops the request", async () => {
+    mockPrisma.insight.count.mockResolvedValue(5);
+    await generateTrendInsights();
+    expect(savedRows()).toEqual([]);
   });
 });
 

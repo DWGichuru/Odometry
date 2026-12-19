@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import AdminStat from "@/components/admin/AdminStat";
+import AiUseTable from "@/components/admin/AiUseTable";
 import CurrencyTable from "@/components/admin/CurrencyTable";
 import FeatureMixTable from "@/components/admin/FeatureMixTable";
 import RetentionTable from "@/components/admin/RetentionTable";
@@ -11,6 +12,7 @@ import { formatRate } from "@/lib/admin-growth";
 import { COHORT_MONTHS } from "@/lib/admin-retention";
 import { ENDING_SOON_DAYS } from "@/lib/admin-subscriptions";
 import { MIN_DRIVERS_FOR_EARNINGS } from "@/lib/admin-totals";
+import { formatCost } from "@/lib/ai-usage";
 import { MIN_SHIFTS, MONTHLY_CAP } from "@/lib/insight-limits";
 import { requireAdmin } from "@/lib/services/admin-access";
 import { getActivationStats } from "@/lib/services/admin-activation";
@@ -20,6 +22,7 @@ import { getGrowthStats } from "@/lib/services/admin-growth";
 import { getRetentionCohorts } from "@/lib/services/admin-retention";
 import { getSubscriptionStats } from "@/lib/services/admin-subscriptions";
 import { getDriverTotals } from "@/lib/services/admin-totals";
+import { getAiUse } from "@/lib/services/ai-usage";
 import { getAccountHistory } from "@/lib/services/metrics";
 import { LIFETIME_FREE_CAP, PRO_PRICE_USD } from "@/lib/subscription";
 import { kmToMiles } from "@/lib/units";
@@ -35,18 +38,30 @@ function formatDay(day: Date): string {
 
 export default async function AdminPage() {
   await requireAdmin();
-  const [growth, history, activation, engagement, retention, subscriptions, featureUse, totals] =
-    await Promise.all([
-      getGrowthStats(),
-      getAccountHistory(),
-      getActivationStats(),
-      getEngagementStats(),
-      getRetentionCohorts(),
-      getSubscriptionStats(),
-      getFeatureUseStats(),
-      getDriverTotals(),
-    ]);
+  const [
+    growth,
+    history,
+    activation,
+    engagement,
+    retention,
+    subscriptions,
+    featureUse,
+    aiUse,
+    totals,
+  ] = await Promise.all([
+    getGrowthStats(),
+    getAccountHistory(),
+    getActivationStats(),
+    getEngagementStats(),
+    getRetentionCohorts(),
+    getSubscriptionStats(),
+    getFeatureUseStats(),
+    getAiUse(),
+    getDriverTotals(),
+  ]);
   const thisWeek = growth.weekly[growth.weekly.length - 1];
+  const aiCostPerDriver =
+    aiUse.costUsd !== null && engagement.monthly > 0 ? aiUse.costUsd / engagement.monthly : null;
   const since = history.countingSince && formatDay(history.countingSince);
 
   return (
@@ -261,6 +276,39 @@ export default async function AdminPage() {
           detail={`Drivers who used all ${MONTHLY_CAP} this month (UTC)`}
         />
       </div>
+
+      <h2 className="mt-6 mb-2 text-[15px] font-semibold tracking-[-0.01em]">AI use</h2>
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <AdminStat
+          label="Estimated AI cost"
+          value={formatCost(aiUse.costUsd)}
+          detail={`Last ${MONTHLY_DAYS} days`}
+        />
+        <AdminStat
+          label="AI cost per active driver"
+          value={formatCost(aiCostPerDriver)}
+          detail={`Drivers who logged a shift in the last ${MONTHLY_DAYS} days`}
+        />
+        <AdminStat
+          label="Internal AI cost"
+          value={formatCost(aiUse.internalCostUsd)}
+          detail="Admin, demo, and test accounts"
+        />
+      </div>
+
+      <section className="rounded-lg border border-border bg-surface p-5 shadow-md">
+        <h3 className="mb-3 text-[15px] font-semibold tracking-[-0.01em]">AI requests</h3>
+        <AiUseTable byKind={aiUse.byKind} />
+        <p className="mt-3 text-xs text-muted">
+          {aiUse.firstDay
+            ? `First request in this period: ${formatDay(aiUse.firstDay)} (UTC). `
+            : "No requests in this period. "}
+          Worked means the answer looked complete, not that it was right. Costs are estimates
+          from OpenAI&rsquo;s list prices.
+          {aiUse.withoutCost > 0 &&
+            ` Answered requests missing from the costs: ${aiUse.withoutCost.toLocaleString("en-US")}.`}
+        </p>
+      </section>
 
       <h2 className="mt-6 mb-2 text-[15px] font-semibold tracking-[-0.01em]">Driver totals</h2>
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">

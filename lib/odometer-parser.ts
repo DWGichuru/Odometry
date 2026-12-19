@@ -1,35 +1,15 @@
+import { parseJsonObject } from "@/lib/ai-response";
+
 export interface OdometerReading {
   reading: number | null;
   unit: "km" | "mi" | null;
 }
 
-function stripCodeFences(raw: string): string {
-  let text = raw.trim();
-  const fencePattern = /^```(?:json)?\s*\n?([\s\S]*?)\n?```$/;
-  const match = text.match(fencePattern);
-  if (match) {
-    text = match[1].trim();
-  }
-  return text;
-}
-
 export function parseOdometerResponse(raw: string): OdometerReading {
   const empty: OdometerReading = { reading: null, unit: null };
 
-  if (!raw || !raw.trim()) return empty;
-
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(stripCodeFences(raw));
-  } catch {
-    return empty;
-  }
-
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-    return empty;
-  }
-
-  const obj = parsed as Record<string, unknown>;
+  const obj = parseJsonObject(raw);
+  if (!obj) return empty;
 
   const reading = typeof obj.reading === "number" && !Number.isNaN(obj.reading)
     ? obj.reading

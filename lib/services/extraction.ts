@@ -1,11 +1,14 @@
 import { prisma } from "@/lib/prisma";
-import { callOpenAIVision, callOpenAIOdometerVision } from "@/lib/openai";
+import { callOpenAIVision, callOpenAIOdometerVision, type OpenAIResult } from "@/lib/openai";
+import { parseJsonObject } from "@/lib/ai-response";
+import { odometerOutcome, screenshotOutcome } from "@/lib/ai-usage";
 import { parseExtractionResponse } from "@/lib/extract-parser";
 import type { ExtractedShiftFields } from "@/lib/extract-parser";
 import { parseOdometerResponse, checkOdometerPlausibility } from "@/lib/odometer-parser";
 import { milesToKm } from "@/lib/units";
 import { alertOnFailure } from "@/lib/alert";
 import { requireSubscription } from "@/lib/services/access";
+import { recordAiCall, recordFailedAiCall } from "@/lib/services/ai-usage";
 import { fail, type ServiceFailure } from "@/lib/services/result";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
@@ -54,15 +57,19 @@ export async function extractShiftFromScreenshot(
   const image = await readImageFile(file);
   if ("error" in image) return image;
 
-  let rawResponse: string;
+  let response: OpenAIResult;
   try {
-    rawResponse = await callOpenAIVision(image.base64);
+    response = await callOpenAIVision(image.base64);
   } catch (e) {
     await alertOnFailure("Screenshot extraction failed", e);
+    await recordFailedAiCall(userId, "SCREENSHOT", e);
     return fail("UPSTREAM_ERROR", SCREENSHOT_UNAVAILABLE);
   }
 
-  const fields = parseExtractionResponse(rawResponse);
+  const fields = parseExtractionResponse(response.content);
+  const isJson = parseJsonObject(response.content) !== null;
+  await recordAiCall(userId, "SCREENSHOT", screenshotOutcome(isJson ? fields : null), response);
+
   if (Object.values(fields).every((value) => value === null)) {
     return fail(
       "UNPROCESSABLE",
@@ -80,22 +87,31 @@ export async function extractOdometerFromPhoto(
   const denied = await requireSubscription(userId);
   if (denied) return denied;
 
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { distanceUnit: true },
-  });
+  // Read before the AI request, so a database error here can't leave a paid request unrecorded.
+  const [user, lastShift] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: { distanceUnit: true } }),
+    prisma.shift.findFirst({
+      where: { userId },
+      orderBy: { date: "desc" },
+      select: { endOdometer: true },
+    }),
+  ]);
   const distanceUnit = user?.distanceUnit ?? "MI";
+  const lastEndOdometer = lastShift?.endOdometer ?? null;
 
-  let rawResponse: string;
+  let response: OpenAIResult;
   try {
-    rawResponse = await callOpenAIOdometerVision(imageBase64);
+    response = await callOpenAIOdometerVision(imageBase64);
   } catch (e) {
     await alertOnFailure("Odometer vision extraction failed", e);
+    await recordFailedAiCall(userId, "ODOMETER", e);
     return fail("UPSTREAM_ERROR", ODOMETER_UNAVAILABLE);
   }
 
-  const parsed = parseOdometerResponse(rawResponse);
+  const parsed = parseOdometerResponse(response.content);
   if (parsed.reading === null) {
+    const isJson = parseJsonObject(response.content) !== null;
+    await recordAiCall(userId, "ODOMETER", odometerOutcome(isJson, null), response);
     return fail("UNPROCESSABLE", "Could not read the odometer. Try a clearer photo.");
   }
 
@@ -104,14 +120,8 @@ export async function extractOdometerFromPhoto(
   const sourceUnit = parsed.unit ?? (distanceUnit === "MI" ? "mi" : "km");
   const readingKm = sourceUnit === "mi" ? milesToKm(parsed.reading) : parsed.reading;
 
-  const lastShift = await prisma.shift.findFirst({
-    where: { userId },
-    orderBy: { date: "desc" },
-    select: { endOdometer: true },
-  });
-  const lastEndOdometer = lastShift?.endOdometer ?? null;
-
   const plausibility = checkOdometerPlausibility(readingKm, lastEndOdometer);
+  await recordAiCall(userId, "ODOMETER", odometerOutcome(true, plausibility), response);
   if (!plausibility.valid) {
     return fail("UNPROCESSABLE", "Invalid odometer reading.");
   }

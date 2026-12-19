@@ -69,6 +69,21 @@ enum SubscriptionChange {
   RECOVERED
 }
 
+enum AiCallKind {
+  SCREENSHOT
+  ODOMETER
+  INSIGHT
+}
+
+enum AiCallOutcome {
+  OK
+  LOW_CONFIDENCE
+  UNREADABLE
+  IMPLAUSIBLE
+  PARSE_FAILED
+  UPSTREAM_ERROR
+}
+
 model User {
   id            String       @id @default(cuid())
   name          String?
@@ -269,4 +284,27 @@ model DailyMetric {
 
   @@id([day, metric, dimension])
   @@index([metric, day])
+}
+
+/// Never store a user ID, exact time, image, prompt, response, or reading here.
+model AiCall {
+  /// Random, because a cuid contains the time it was created.
+  id               String        @id @default(uuid())
+  /// UTC day. An exact time could be matched to a driver's shift or insight.
+  day              DateTime      @db.Date
+  kind             AiCallKind
+  outcome          AiCallOutcome
+  /// The model the app asked for.
+  model            String
+  promptTokens     Int?
+  cachedTokens     Int?
+  completionTokens Int?
+  /// Estimate. Null when usage or the model's price is unknown.
+  costUsd          Decimal?      @db.Decimal(18, 6)
+  durationMs       Int
+  httpStatus       Int?
+  /// Admin, demo, and test accounts.
+  isInternal       Boolean
+
+  @@index([day])
 }

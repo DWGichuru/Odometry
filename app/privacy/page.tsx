@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: "How Odometry collects, uses, shares, and deletes your data.",
 };
 
-const LAST_UPDATED = "December 18, 2026";
+const LAST_UPDATED = "December 19, 2026";
 const CONTACT_EMAIL = "privacy@odometry.app";
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
@@ -137,6 +137,12 @@ export default function PrivacyPage() {
             type, and the pages or endpoints you requested. We use these logs only to run,
             secure, and debug the service.
           </p>
+          <p>
+            <strong className="text-foreground">AI request records.</strong>{" "}For each AI request,
+            we record the day, the type of request, whether it worked, how long it took, and what
+            it cost. These records don&rsquo;t contain your name, account ID, photos, or shift
+            details. We delete them after about 90 days and keep only daily totals.
+          </p>
         </Section>
 
         <Section id="device" title="2. Device permissions and storage">
@@ -175,7 +181,8 @@ export default function PrivacyPage() {
             <li>To find and fix errors and protect the service from abuse.</li>
             <li>
               To understand how Odometry is used, through totals such as how many accounts are
-              created or deleted, and how many subscriptions start or end.
+              created or deleted, how many subscriptions start or end, and how often photos are
+              read successfully.
             </li>
           </ul>
           <p>
