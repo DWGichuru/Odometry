@@ -1,13 +1,14 @@
 import bcrypt from "bcryptjs";
-import type { DistanceUnit, User } from "@/generated/prisma/client";
+import type { DistanceUnit, Prisma, User } from "@/generated/prisma/client";
 import { isInternalEmail, parseAdminEmails } from "@/lib/admin";
 import { SUBSCRIPTION_ROW_SELECT } from "@/lib/admin-subscriptions";
 import { deletionCounts, utcDay, type CounterPoint } from "@/lib/metrics";
 import { prisma } from "@/lib/prisma";
 import { deleteCustomer } from "@/lib/stripe";
 import { alertOnFailure } from "@/lib/alert";
-import { saveWithCounts } from "@/lib/services/metrics";
+import { addToCounter, saveWithCounts } from "@/lib/services/metrics";
 import { fail, type ServiceFailure } from "@/lib/services/result";
+import { lockAndCountDeletion } from "@/lib/services/subscription-history";
 
 export interface NewAccount {
   name: string;
@@ -40,6 +41,35 @@ export async function createAccount(account: NewAccount): Promise<User> {
   return user;
 }
 
+interface DeletedUser {
+  id: string;
+  email: string;
+  subscriptionId: string | undefined;
+}
+
+/** A lost count must not stop a driver from leaving, so a failure deletes without counting. */
+async function deleteUser({ id, email, subscriptionId }: DeletedUser, counts: CounterPoint[]) {
+  // VerificationToken keys on email, not a relation, so it doesn't cascade.
+  const deletions = (db: Prisma.TransactionClient) => [
+    db.verificationToken.deleteMany({ where: { identifier: email } }),
+    db.user.delete({ where: { id } }),
+  ];
+  const deleteOnly = () => prisma.$transaction(deletions(prisma));
+  // Only internal accounts have nothing to count.
+  if (counts.length === 0) return deleteOnly();
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const ended = subscriptionId ? await lockAndCountDeletion(tx, subscriptionId) : [];
+      for (const point of [...counts, ...ended]) await addToCounter(point, tx);
+      for (const deletion of deletions(tx)) await deletion;
+    });
+  } catch (err) {
+    await deleteOnly();
+    await alertOnFailure("Deletion count failed and was skipped", err);
+  }
+}
+
 export async function deleteAccount(
   userId: string,
   password?: string,
@@ -51,7 +81,7 @@ export async function deleteAccount(
       createdAt: true,
       credential: { select: { hashedPassword: true } },
       subscription: {
-        select: { stripeCustomerId: true, ...SUBSCRIPTION_ROW_SELECT },
+        select: { id: true, stripeCustomerId: true, ...SUBSCRIPTION_ROW_SELECT },
       },
     },
   });
@@ -87,11 +117,7 @@ export async function deleteAccount(
     }
   }
 
-  // VerificationToken keys on email, not a relation, so it doesn't cascade.
-  await saveWithCounts<unknown>(counts, () => [
-    prisma.verificationToken.deleteMany({ where: { identifier: user.email } }),
-    prisma.user.delete({ where: { id: userId } }),
-  ]);
+  await deleteUser({ id: userId, email: user.email, subscriptionId: user.subscription?.id }, counts);
 
   return { success: true };
 }

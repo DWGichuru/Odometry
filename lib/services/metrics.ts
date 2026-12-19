@@ -19,9 +19,13 @@ function isoDay(day: Date): string {
   return day.toISOString().slice(0, 10);
 }
 
-export function addToCounter(point: CounterPoint): Prisma.PrismaPromise<number> {
+/** Pass `db` to add to the counter inside an interactive transaction. */
+export function addToCounter(
+  point: CounterPoint,
+  db: Pick<Prisma.TransactionClient, "$executeRaw"> = prisma,
+): Prisma.PrismaPromise<number> {
   const { day, metric, dimension, value } = point;
-  return prisma.$executeRaw`
+  return db.$executeRaw`
     INSERT INTO "DailyMetric" ("day", "metric", "dimension", "value")
     VALUES (${isoDay(day)}::date, ${metric}, ${dimension}, ${value}::decimal)
     ON CONFLICT ("day", "metric", "dimension")
@@ -48,7 +52,7 @@ export async function saveWithCounts<T>(
   if (points.length === 0) return prisma.$transaction(changes());
 
   try {
-    const results = await prisma.$transaction([...points.map(addToCounter), ...changes()]);
+    const results = await prisma.$transaction([...points.map((point) => addToCounter(point)), ...changes()]);
     return results.slice(points.length) as T[];
   } catch (err) {
     const results = await prisma.$transaction(changes());

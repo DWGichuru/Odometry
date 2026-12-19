@@ -1,9 +1,15 @@
+import { appleAmount, type EndReason, type ProviderEvent } from "@/lib/subscription-history";
+
 export type AppleSubStatus = "trialing" | "active" | "past_due" | "canceled";
 
 /** The subset of Apple's decoded JWSTransactionDecodedPayload the mapping reads. */
 export interface AppleTransactionInfo {
   originalTransactionId?: string;
+  transactionId?: string;
   productId?: string;
+  /** Thousandths of a currency unit. */
+  price?: number;
+  currency?: string;
   /** Milliseconds since the epoch, as Apple sends it. */
   expiresDate?: number;
   /** 1 = introductory offer. */
@@ -104,5 +110,85 @@ export function mapAppleTransaction(
       tx.expiresDate !== undefined ? new Date(tx.expiresDate) : undefined,
     originalTransactionId: tx.originalTransactionId,
     takesOwnership: live,
+  };
+}
+
+const RENEWAL_KINDS: Record<string, ProviderEvent["kind"]> = {
+  AUTO_RENEW_DISABLED: "RENEWAL_OFF",
+  AUTO_RENEW_ENABLED: "RENEWAL_ON",
+};
+
+const EVENT_KINDS: Record<string, ProviderEvent["kind"]> = {
+  SUBSCRIBED: "PURCHASED",
+  DID_RENEW: "PAID",
+  DID_FAIL_TO_RENEW: "PAYMENT_FAILED",
+  EXPIRED: "CANCELED",
+  REVOKE: "CANCELED",
+  REFUND: "REFUNDED",
+};
+
+const PAYMENT_TYPES = new Set(["SUBSCRIBED", "DID_RENEW"]);
+
+const EXPIRY_REASONS: Record<string, EndReason> = {
+  VOLUNTARY: "driver_canceled",
+  BILLING_RETRY: "payment_failed",
+};
+
+interface AppleEventContext {
+  transaction: AppleTransactionInfo;
+  environment: string;
+  signedAt: Date;
+}
+
+export interface AppleNotificationEventInput extends AppleEventContext {
+  notificationType: string;
+  subtype?: string;
+  notificationUUID?: string;
+}
+
+function notificationKind(type: string, subtype = ""): ProviderEvent["kind"] {
+  if (type === "DID_CHANGE_RENEWAL_STATUS") return RENEWAL_KINDS[subtype] ?? "OTHER";
+  return EVENT_KINDS[type] ?? "OTHER";
+}
+
+function endReason(type: string, subtype = ""): EndReason {
+  if (type === "REFUND") return "refunded";
+  return (type === "EXPIRED" && EXPIRY_REASONS[subtype]) || "other";
+}
+
+function paymentFrom(type: string, tx: AppleTransactionInfo): ProviderEvent["payment"] {
+  if (!PAYMENT_TYPES.has(type) || tx.price === undefined || !tx.currency) return undefined;
+  return { amount: appleAmount(tx.price), currency: tx.currency };
+}
+
+/** Describes a verified notification for the subscription history. */
+export function appleNotificationEvent(input: AppleNotificationEventInput): ProviderEvent {
+  const { notificationType: type, subtype, transaction, signedAt } = input;
+  const transactionId = transaction.transactionId ?? transaction.originalTransactionId;
+  return {
+    source: "APPLE_NOTIFICATION",
+    sourceEventId: input.notificationUUID ?? `${type}:${transactionId}:${signedAt.getTime()}`,
+    sourceType: subtype ? `${type}:${subtype}` : type,
+    kind: notificationKind(type, subtype),
+    provider: "APPLE",
+    occurredAt: signedAt,
+    endReason: endReason(type, subtype),
+    payment: paymentFrom(type, transaction),
+    environment: input.environment,
+  };
+}
+
+/** Never carries a payment: Apple's notification reports the same one. */
+export function appleSyncEvent(input: AppleEventContext): ProviderEvent {
+  const { transaction, environment, signedAt } = input;
+  const transactionId = transaction.transactionId ?? transaction.originalTransactionId;
+  return {
+    source: "APPLE_SYNC",
+    sourceEventId: `sync:${transactionId}:${signedAt.getTime()}`,
+    sourceType: "TRANSACTION_SYNC",
+    kind: "OTHER",
+    provider: "APPLE",
+    occurredAt: signedAt,
+    environment,
   };
 }

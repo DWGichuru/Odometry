@@ -5,6 +5,7 @@ const { mockPrisma, mockDeleteCustomer, mockCompare } = vi.hoisted(() => ({
     user: { create: vi.fn(), findUnique: vi.fn(), delete: vi.fn() },
     verificationToken: { deleteMany: vi.fn() },
     $executeRaw: vi.fn(),
+    $queryRaw: vi.fn(),
     $transaction: vi.fn(),
   },
   mockDeleteCustomer: vi.fn(),
@@ -20,6 +21,7 @@ import { alertOnFailure } from "@/lib/alert";
 import { createAccount, deleteAccount } from "@/lib/services/account";
 
 const SUBSCRIPTION = {
+  id: "sub-1",
   stripeCustomerId: "cus_1" as string | null,
   status: "active",
   provider: "STRIPE",
@@ -39,13 +41,24 @@ const GOOGLE_USER = {
   subscription: { ...SUBSCRIPTION, stripeCustomerId: null },
 };
 
+/** The subscription as the deletion transaction finds it, after Stripe has been called. */
+function locked(overrides: Record<string, unknown>) {
+  mockPrisma.$queryRaw.mockResolvedValue([{ ...SUBSCRIPTION, email: "driver@example.com", ...overrides }]);
+}
+
+const counted = () =>
+  mockPrisma.$executeRaw.mock.calls.map(([, , metric, dimension]) => [metric, dimension]);
+
 beforeEach(() => {
   vi.clearAllMocks();
   mockPrisma.user.findUnique.mockResolvedValue(CREDENTIALS_USER);
   mockPrisma.user.delete.mockReturnValue("delete-user");
   mockPrisma.verificationToken.deleteMany.mockReturnValue("delete-tokens");
   mockPrisma.$executeRaw.mockReturnValue("add-count");
-  mockPrisma.$transaction.mockResolvedValue([]);
+  mockPrisma.$transaction.mockImplementation(async (work: unknown) =>
+    typeof work === "function" ? work(mockPrisma) : [],
+  );
+  locked({ status: "canceled" });
   mockCompare.mockResolvedValue(true);
   mockDeleteCustomer.mockResolvedValue(undefined);
 });
@@ -60,13 +73,11 @@ describe("deleteAccount", () => {
       where: { identifier: "driver@example.com" },
     });
     expect(mockPrisma.user.delete).toHaveBeenCalledWith({ where: { id: "user-1" } });
-    expect(mockPrisma.$transaction).toHaveBeenCalledExactlyOnceWith([
-      "add-count",
-      "add-count",
-      "add-count",
-      "delete-tokens",
-      "delete-user",
-    ]);
+    expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.$executeRaw).toHaveBeenCalledTimes(3);
+    expect(mockPrisma.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      mockPrisma.$executeRaw.mock.invocationCallOrder[0],
+    );
     expect(mockDeleteCustomer.mock.invocationCallOrder[0]).toBeLessThan(
       mockPrisma.$transaction.mock.invocationCallOrder[0],
     );
@@ -121,12 +132,49 @@ describe("deleteAccount", () => {
 
     await deleteAccount("user-1", "secret");
 
-    const counted = mockPrisma.$executeRaw.mock.calls.map(([, , metric, dimension]) => [metric, dimension]);
-    expect(counted).toEqual([
+    expect(counted()).toEqual([
       ["account_deletions", ""],
       ["account_deletions_by_cohort", "2026-10"],
       ["account_deletions_by_state", "paying"],
     ]);
+  });
+
+  it("counts a subscription that is still live as ended by the deletion", async () => {
+    locked({ status: "active" });
+
+    expect(await deleteAccount("user-1", "secret")).toEqual({ success: true });
+    expect(counted().slice(3)).toEqual([
+      ["subscriptions_ended", "STRIPE"],
+      ["subscriptions_ended_by_reason", "account_deleted"],
+    ]);
+  });
+
+  it.each([
+    ["Stripe's webhook already counted the end", { status: "canceled" }],
+    ["the driver only had an app trial", { provider: null, status: "trialing" }],
+    ["the account was lifetime-free", { isLifetimeFree: true }],
+    ["it was an Apple Sandbox purchase", { provider: "APPLE", appleEnvironment: "Sandbox" }],
+  ])("doesn't count an ended subscription when %s", async (_name, overrides) => {
+    locked(overrides);
+
+    expect(await deleteAccount("user-1", "secret")).toEqual({ success: true });
+    expect(counted()).toHaveLength(3);
+    expect(mockPrisma.user.delete).toHaveBeenCalledOnce();
+  });
+
+  it("counts a Stripe subscription whose driver once used Apple's Sandbox", async () => {
+    locked({ status: "active", appleEnvironment: "Sandbox" });
+
+    await deleteAccount("user-1", "secret");
+    expect(counted()).toContainEqual(["subscriptions_ended", "STRIPE"]);
+  });
+
+  it("deletes an account that has no subscription", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({ ...CREDENTIALS_USER, subscription: null });
+
+    expect(await deleteAccount("user-1", "secret")).toEqual({ success: true });
+    expect(mockPrisma.$queryRaw).not.toHaveBeenCalled();
+    expect(mockPrisma.user.delete).toHaveBeenCalledOnce();
   });
 
   it("deletes an internal account without counting it", async () => {

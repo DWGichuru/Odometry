@@ -1,21 +1,43 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockUpdateMany, mockAlert } = vi.hoisted(() => ({
+const { mockUpdateMany, mockLock, mockAfter, mockCreateEvent, mockAlert } = vi.hoisted(() => ({
   mockUpdateMany: vi.fn(),
+  mockLock: vi.fn(),
+  mockAfter: vi.fn(),
+  mockCreateEvent: vi.fn(),
   mockAlert: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
-  prisma: { subscription: { updateMany: mockUpdateMany } },
+  prisma: {
+    subscription: { updateMany: mockUpdateMany },
+    $transaction: (run: (tx: unknown) => unknown) =>
+      run({
+        $queryRaw: mockLock,
+        $executeRaw: vi.fn(),
+        subscription: { updateMany: mockUpdateMany, findUniqueOrThrow: mockAfter },
+        subscriptionEvent: { createMany: mockCreateEvent },
+      }),
+  },
 }));
 vi.mock("@/lib/alert", () => ({ alertOnFailure: mockAlert }));
 
 import { Environment } from "@apple/app-store-server-library";
 import { applyAppleUpdate, type AppleBillingRow } from "@/lib/services/apple-billing";
 import type { AppleStatusUpdate } from "@/lib/apple-subscription";
+import type { ProviderEvent } from "@/lib/subscription-history";
 
 const SIGNED_AT = new Date(Date.UTC(2026, 10, 27, 12));
-const CONTEXT = { environment: Environment.PRODUCTION, signedAt: SIGNED_AT } as const;
+const EVENT: ProviderEvent = {
+  source: "APPLE_NOTIFICATION",
+  sourceEventId: "uuid-1",
+  sourceType: "DID_RENEW",
+  kind: "PAID",
+  provider: "APPLE",
+  occurredAt: SIGNED_AT,
+  environment: "Production",
+};
+const CONTEXT = { environment: Environment.PRODUCTION, signedAt: SIGNED_AT, event: EVENT } as const;
 
 function row(overrides: Partial<AppleBillingRow> = {}): AppleBillingRow {
   return {
@@ -34,6 +56,11 @@ const SUBSCRIBE: AppleStatusUpdate = { ...RENEWAL, takesOwnership: true };
 beforeEach(() => {
   vi.clearAllMocks();
   mockUpdateMany.mockResolvedValue({ count: 1 });
+  mockLock.mockResolvedValue([
+    { provider: "APPLE", status: "active", isLifetimeFree: false, email: "driver@example.com" },
+  ]);
+  mockAfter.mockResolvedValue({ provider: "APPLE", status: "active" });
+  mockCreateEvent.mockResolvedValue({ count: 1 });
 });
 
 describe("applyAppleUpdate", () => {
@@ -49,6 +76,16 @@ describe("applyAppleUpdate", () => {
 
     expect(await applyAppleUpdate(stripe, RENEWAL, CONTEXT)).toEqual({ applied: false });
     expect(mockUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it("still records an event that arrives late", async () => {
+    await applyAppleUpdate(row({ appleLastEventAt: new Date(SIGNED_AT.getTime() + 1000) }), RENEWAL, CONTEXT);
+
+    expect(mockCreateEvent.mock.calls[0][0].data[0]).toMatchObject({
+      sourceEventId: "uuid-1",
+      applied: false,
+      change: null,
+    });
   });
 
   it("scopes a non-owner write to Apple ownership", async () => {

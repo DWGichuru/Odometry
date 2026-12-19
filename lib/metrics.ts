@@ -4,6 +4,7 @@ import {
   type SubscriptionRow,
   type SubscriptionState,
 } from "@/lib/admin-subscriptions";
+import type { EndReason } from "@/lib/subscription-history";
 
 /** Added to as events happen. Each metric lists the only dimensions it may store. */
 export interface CounterDimensions {
@@ -12,6 +13,11 @@ export interface CounterDimensions {
   /** Sign-up month, such as "2026-12". */
   account_deletions_by_cohort: `${number}-${number}`;
   account_deletions_by_state: SubscriptionState;
+  subscriptions_started: "STRIPE" | "APPLE";
+  subscriptions_ended: "STRIPE" | "APPLE";
+  subscriptions_past_due: "STRIPE" | "APPLE";
+  subscriptions_recovered: "STRIPE" | "APPLE";
+  subscriptions_ended_by_reason: EndReason | "account_deleted";
 }
 
 /** Saved once a day, replacing any earlier value for that day. */

@@ -2,11 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { VerificationStatus } from "@apple/app-store-server-library";
 
-const { mockVerify, mockFindUnique, mockUpdateMany, mockAlert, mockRequireAuth } = vi.hoisted(
+const { mockVerify, mockFindUnique, mockUpdateMany, mockLock, mockAfter, mockCreateEvent, mockAlert, mockRequireAuth } = vi.hoisted(
   () => ({
     mockVerify: vi.fn(),
     mockFindUnique: vi.fn(),
     mockUpdateMany: vi.fn(),
+    mockLock: vi.fn(),
+    mockAfter: vi.fn(),
+    mockCreateEvent: vi.fn(),
     mockAlert: vi.fn(),
     mockRequireAuth: vi.fn(),
   }),
@@ -17,7 +20,16 @@ vi.mock("@/lib/apple", async (importOriginal) => ({
   verifyTransaction: mockVerify,
 }));
 vi.mock("@/lib/prisma", () => ({
-  prisma: { subscription: { findUnique: mockFindUnique, updateMany: mockUpdateMany } },
+  prisma: {
+    subscription: { findUnique: mockFindUnique, updateMany: mockUpdateMany },
+    $transaction: (run: (tx: unknown) => unknown) =>
+      run({
+        $queryRaw: mockLock,
+        $executeRaw: vi.fn(),
+        subscription: { updateMany: mockUpdateMany, findUniqueOrThrow: mockAfter },
+        subscriptionEvent: { createMany: mockCreateEvent },
+      }),
+  },
 }));
 vi.mock("@/lib/alert", () => ({ alertOnFailure: mockAlert }));
 vi.mock("@/lib/api-auth", async (importOriginal) => ({
@@ -84,6 +96,11 @@ beforeEach(() => {
   process.env.APPLE_PRODUCT_ID = PRODUCT;
   mockRequireAuth.mockResolvedValue("user-1");
   mockUpdateMany.mockResolvedValue({ count: 1 });
+  mockLock.mockResolvedValue([
+    { provider: "APPLE", status: "active", isLifetimeFree: false, email: "driver@example.com" },
+  ]);
+  mockAfter.mockResolvedValue({ provider: "APPLE", status: "active" });
+  mockCreateEvent.mockResolvedValue({ count: 1 });
 });
 
 describe("POST /api/v1/billing/apple/transactions", () => {
@@ -234,5 +251,26 @@ describe("POST /api/v1/billing/apple/transactions", () => {
 
     expect(res.status).toBe(401);
     expect(mockVerify).not.toHaveBeenCalled();
+  });
+
+  it("records a sync only when it changes something", async () => {
+    const linked = row({ provider: "APPLE", status: "active", appleOriginalTransactionId: "otx-1" });
+    mockVerify.mockResolvedValue(verified({ transactionId: "tx-1", price: 3990, currency: "USD" }));
+    mockFindUnique.mockResolvedValue(linked);
+
+    expect((await post()).status).toBe(200);
+    expect(mockCreateEvent).not.toHaveBeenCalled();
+
+    mockLock.mockResolvedValue([
+      { provider: null, status: "trialing", isLifetimeFree: false, email: "driver@example.com" },
+    ]);
+    expect((await post()).status).toBe(200);
+    const saved = mockCreateEvent.mock.calls[0][0].data[0];
+    expect(saved).toMatchObject({
+      source: "APPLE_SYNC",
+      sourceEventId: `sync:tx-1:${SIGNED_AT}`,
+      change: "STARTED",
+    });
+    expect(saved.amount).toBeUndefined();
   });
 });

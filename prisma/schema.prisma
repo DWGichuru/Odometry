@@ -42,6 +42,33 @@ enum DistanceUnit {
   MI
 }
 
+enum SubscriptionEventSource {
+  STRIPE_WEBHOOK
+  APPLE_NOTIFICATION
+  APPLE_SYNC
+  BACKFILL
+}
+
+/// What the provider said happened.
+enum SubscriptionEventKind {
+  PURCHASED
+  PAID
+  PAYMENT_FAILED
+  RENEWAL_OFF
+  RENEWAL_ON
+  CANCELED
+  REFUNDED
+  OTHER
+}
+
+/// What changed for the driver.
+enum SubscriptionChange {
+  STARTED
+  ENDED
+  PAST_DUE
+  RECOVERED
+}
+
 model User {
   id            String       @id @default(cuid())
   name          String?
@@ -92,7 +119,40 @@ model Subscription {
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user   User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  events SubscriptionEvent[]
+}
+
+model SubscriptionEvent {
+  id             String                  @id @default(cuid())
+  subscriptionId String
+  source         SubscriptionEventSource
+  /// Stripe event ID, Apple notificationUUID, or `sync:<transactionId>:<signedDate>`.
+  sourceEventId  String                  @unique
+  /// The provider's own event name, with Apple's subtype after a colon.
+  sourceType     String
+  kind           SubscriptionEventKind
+  provider       BillingProvider
+  /// False when the event was late or belonged to a subscription the account no longer uses.
+  applied        Boolean
+  fromStatus     SubscriptionStatus
+  toStatus       SubscriptionStatus
+  /// Count starts and ends from this, never from `kind`: several events describe one cancellation.
+  change         SubscriptionChange?
+  /// Set only when `change` is ENDED.
+  endReason      String?
+  /// Money received, in whole currency units. Null when no payment was reported.
+  amount         Decimal?                @db.Decimal(18, 6)
+  currency       String?
+  /// Apple only: Production or Sandbox.
+  environment    String?
+  occurredAt     DateTime
+  createdAt      DateTime                @default(now())
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@index([subscriptionId, occurredAt])
+  @@index([change, occurredAt])
 }
 
 model Shift {

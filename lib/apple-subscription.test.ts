@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  appleNotificationEvent,
+  appleSyncEvent,
   mapAppleNotification,
   mapAppleTransaction,
   type AppleTransactionInfo,
@@ -176,5 +178,89 @@ describe("mapAppleTransaction", () => {
 
   it("returns null for a missing product", () => {
     expect(mapTx(tx({ productId: undefined }))).toBeNull();
+  });
+});
+
+describe("appleNotificationEvent", () => {
+  const SIGNED_AT = new Date(Date.UTC(2026, 11, 18, 12));
+  const paid = tx({ transactionId: "tx-1", price: 3990, currency: "USD" });
+
+  const describeEvent = (notificationType: string, subtype?: string, transaction = paid) =>
+    appleNotificationEvent({
+      notificationType,
+      subtype,
+      notificationUUID: "uuid-1",
+      transaction,
+      environment: "Production",
+      signedAt: SIGNED_AT,
+    });
+
+  it.each([
+    ["SUBSCRIBED", "INITIAL_BUY", "PURCHASED"],
+    ["DID_RENEW", undefined, "PAID"],
+    ["DID_RENEW", "BILLING_RECOVERY", "PAID"],
+    ["DID_FAIL_TO_RENEW", "GRACE_PERIOD", "PAYMENT_FAILED"],
+    ["DID_CHANGE_RENEWAL_STATUS", "AUTO_RENEW_DISABLED", "RENEWAL_OFF"],
+    ["DID_CHANGE_RENEWAL_STATUS", "AUTO_RENEW_ENABLED", "RENEWAL_ON"],
+    ["DID_CHANGE_RENEWAL_STATUS", undefined, "OTHER"],
+    ["EXPIRED", "VOLUNTARY", "CANCELED"],
+    ["REVOKE", undefined, "CANCELED"],
+    ["REFUND", undefined, "REFUNDED"],
+    ["OFFER_REDEEMED", undefined, "OTHER"],
+    ["REFUND_REVERSED", undefined, "OTHER"],
+    ["DID_CHANGE_RENEWAL_PREF", "UPGRADE", "OTHER"],
+    ["RENEWAL_EXTENDED", undefined, "OTHER"],
+    ["GRACE_PERIOD_EXPIRED", undefined, "OTHER"],
+  ])("%s (%s) is %s", (type, subtype, kind) => {
+    expect(describeEvent(type, subtype).kind).toBe(kind);
+  });
+
+  it.each([
+    ["EXPIRED", "VOLUNTARY", "driver_canceled"],
+    ["EXPIRED", "BILLING_RETRY", "payment_failed"],
+    ["EXPIRED", "PRICE_INCREASE", "other"],
+    ["EXPIRED", undefined, "other"],
+    ["REFUND", undefined, "refunded"],
+    ["REVOKE", undefined, "other"],
+  ])("%s (%s) ends with reason %s", (type, subtype, reason) => {
+    expect(describeEvent(type, subtype).endReason).toBe(reason);
+  });
+
+  it.each(["SUBSCRIBED", "DID_RENEW"])("%s carries the price paid", (type) => {
+    expect(describeEvent(type).payment).toEqual({ amount: 3.99, currency: "USD" });
+  });
+
+  it("keeps the zero price of a free trial", () => {
+    const free = tx({ price: 0, currency: "USD" });
+    expect(describeEvent("SUBSCRIBED", "INITIAL_BUY", free).payment).toEqual({ amount: 0, currency: "USD" });
+  });
+
+  it.each(["EXPIRED", "REFUND", "DID_FAIL_TO_RENEW", "OFFER_REDEEMED"])("%s carries no payment", (type) => {
+    expect(describeEvent(type).payment).toBeUndefined();
+  });
+
+  it("reports no payment when Apple leaves out the price", () => {
+    expect(describeEvent("DID_RENEW", undefined, tx()).payment).toBeUndefined();
+  });
+
+  it("identifies the event by Apple's UUID, or by its details without one", () => {
+    expect(describeEvent("EXPIRED", "VOLUNTARY")).toMatchObject({
+      sourceEventId: "uuid-1",
+      sourceType: "EXPIRED:VOLUNTARY",
+      occurredAt: SIGNED_AT,
+    });
+    const withoutId = appleNotificationEvent({
+      notificationType: "EXPIRED",
+      transaction: paid,
+      environment: "Production",
+      signedAt: SIGNED_AT,
+    });
+    expect(withoutId.sourceEventId).toBe(`EXPIRED:tx-1:${SIGNED_AT.getTime()}`);
+  });
+
+  it("identifies a sync by its transaction and never reports a payment", () => {
+    const sync = appleSyncEvent({ transaction: paid, environment: "Production", signedAt: SIGNED_AT });
+    expect(sync).toMatchObject({ sourceEventId: `sync:tx-1:${SIGNED_AT.getTime()}`, kind: "OTHER" });
+    expect(sync.payment).toBeUndefined();
   });
 });

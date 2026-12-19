@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-const { mockVerify, mockFindUnique, mockUpdateMany, mockAlert } = vi.hoisted(() => ({
+const { mockVerify, mockFindUnique, mockUpdateMany, mockLock, mockAfter, mockCreateEvent, mockAlert } = vi.hoisted(() => ({
   mockVerify: vi.fn(),
   mockFindUnique: vi.fn(),
   mockUpdateMany: vi.fn(),
+  mockLock: vi.fn(),
+  mockAfter: vi.fn(),
+  mockCreateEvent: vi.fn(),
   mockAlert: vi.fn(),
 }));
 
@@ -13,7 +16,16 @@ vi.mock("@/lib/apple", async (importOriginal) => ({
   verifyNotification: mockVerify,
 }));
 vi.mock("@/lib/prisma", () => ({
-  prisma: { subscription: { findUnique: mockFindUnique, updateMany: mockUpdateMany } },
+  prisma: {
+    subscription: { findUnique: mockFindUnique, updateMany: mockUpdateMany },
+    $transaction: (run: (tx: unknown) => unknown) =>
+      run({
+        $queryRaw: mockLock,
+        $executeRaw: vi.fn(),
+        subscription: { updateMany: mockUpdateMany, findUniqueOrThrow: mockAfter },
+        subscriptionEvent: { createMany: mockCreateEvent },
+      }),
+  },
 }));
 vi.mock("@/lib/alert", () => ({ alertOnFailure: mockAlert }));
 
@@ -63,6 +75,11 @@ beforeEach(() => {
   vi.clearAllMocks();
   process.env.APPLE_PRODUCT_ID = PRODUCT;
   mockUpdateMany.mockResolvedValue({ count: 1 });
+  mockLock.mockResolvedValue([
+    { provider: "APPLE", status: "active", isLifetimeFree: false, email: "driver@example.com" },
+  ]);
+  mockAfter.mockResolvedValue({ provider: "APPLE", status: "active" });
+  mockCreateEvent.mockResolvedValue({ count: 1 });
 });
 
 describe("POST /api/apple/notifications", () => {
@@ -218,5 +235,41 @@ describe("POST /api/apple/notifications", () => {
 
     expect((await post()).status).toBe(200);
     expect(mockFindUnique).not.toHaveBeenCalled();
+  });
+
+  it("records the event with its payment", async () => {
+    const payload = verified("DID_RENEW", { price: 3990, currency: "USD" });
+    mockVerify.mockResolvedValue({
+      ...payload,
+      notification: { ...payload.notification, notificationUUID: "uuid-1", subtype: "BILLING_RECOVERY" },
+    });
+    mockFindUnique.mockResolvedValueOnce(row({ status: "past_due" }));
+    mockLock.mockResolvedValue([
+      { provider: "APPLE", status: "past_due", isLifetimeFree: false, email: "driver@example.com" },
+    ]);
+
+    expect((await post()).status).toBe(200);
+    expect(mockCreateEvent.mock.calls[0][0].data[0]).toMatchObject({
+      subscriptionId: "sub-1",
+      source: "APPLE_NOTIFICATION",
+      sourceEventId: "uuid-1",
+      sourceType: "DID_RENEW:BILLING_RECOVERY",
+      kind: "PAID",
+      change: "RECOVERED",
+      amount: 3.99,
+      currency: "USD",
+      environment: "Sandbox",
+      occurredAt: new Date(SIGNED_AT),
+    });
+  });
+
+  it("still updates access when the history can't be saved", async () => {
+    mockVerify.mockResolvedValue(verified("DID_RENEW"));
+    mockFindUnique.mockResolvedValueOnce(row());
+    mockCreateEvent.mockRejectedValue(new Error("history down"));
+
+    expect((await post()).status).toBe(200);
+    expect(mockUpdateMany).toHaveBeenCalledTimes(2);
+    expect(mockAlert).toHaveBeenCalledOnce();
   });
 });

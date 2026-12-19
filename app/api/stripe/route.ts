@@ -3,6 +3,8 @@ import type Stripe from "stripe";
 import { getStripe } from "@/lib/stripe";
 import { prisma } from "@/lib/prisma";
 import { alertOnFailure } from "@/lib/alert";
+import { saveSubscriptionEvent, type SubscriptionEventWrite } from "@/lib/services/subscription-history";
+import { stripeHistoryEvent } from "@/lib/stripe-events";
 
 type SubStatus = "trialing" | "active" | "past_due" | "canceled";
 
@@ -27,22 +29,53 @@ function toDate(ts: number | undefined): Date | undefined {
   return ts ? new Date(ts * 1000) : undefined;
 }
 
+function customerIdOf(customer: Stripe.Subscription["customer"] | null): string | undefined {
+  return typeof customer === "string" ? customer : customer?.id;
+}
+
+/** The customer ID finds an invoice's account when checkout hasn't linked the subscription yet. */
+async function findAccount(subscriptionId: string, customerId: string | undefined) {
+  const select = { id: true } as const;
+  const linked = await prisma.subscription.findFirst({
+    where: { stripeSubscriptionId: subscriptionId },
+    select,
+  });
+  if (linked || !customerId) return linked;
+  return prisma.subscription.findUnique({ where: { stripeCustomerId: customerId }, select });
+}
+
+async function recordAndUpdate(
+  event: Stripe.Event,
+  subscription: Stripe.Subscription,
+  update: SubscriptionEventWrite["update"],
+) {
+  const account = await findAccount(subscription.id, customerIdOf(subscription.customer));
+  if (!account) return;
+  await saveSubscriptionEvent({
+    subscriptionId: account.id,
+    event: stripeHistoryEvent(event, subscription),
+    update,
+  });
+}
+
 /** Events can arrive late or out of order, so save what Stripe says now, not what the event says. */
-async function syncSubscription(subscriptionId: string) {
+async function syncSubscription(event: Stripe.Event, subscriptionId: string) {
   const subscription = await getStripe().subscriptions.retrieve(subscriptionId);
 
-  await prisma.subscription.updateMany({
-    where: {
-      stripeSubscriptionId: subscriptionId,
-      // Canceled is final in Stripe. A cancellation may land while we fetch, so never undo it.
-      status: { not: "canceled" },
-      ...NOT_APPLE_OWNED,
-    },
-    data: {
-      status: mapStripeStatus(subscription.status),
-      currentPeriodEnd: toDate(subscriptionPeriodEnd(subscription)),
-    },
-  });
+  await recordAndUpdate(event, subscription, (db) =>
+    db.subscription.updateMany({
+      where: {
+        stripeSubscriptionId: subscriptionId,
+        // Canceled is final in Stripe. A cancellation may land while we fetch, so never undo it.
+        status: { not: "canceled" },
+        ...NOT_APPLE_OWNED,
+      },
+      data: {
+        status: mapStripeStatus(subscription.status),
+        currentPeriodEnd: toDate(subscriptionPeriodEnd(subscription)),
+      },
+    }),
+  );
 }
 
 function invoiceSubscriptionId(invoice: Stripe.Invoice): string | undefined {
@@ -89,37 +122,49 @@ export async function POST(request: NextRequest) {
           );
           await Promise.all(duplicates.map((s) => stripe.subscriptions.cancel(s.id)));
 
-          await prisma.subscription.updateMany({
+          const account = await prisma.subscription.findUnique({
             where: { stripeCustomerId: customerId },
-            data: {
-              provider: "STRIPE",
-              stripeSubscriptionId: subscriptionId,
-              status: mapStripeStatus(subscription.status),
-              currentPeriodEnd: toDate(subscriptionPeriodEnd(subscription)),
-            },
+            select: { id: true },
+          });
+          if (!account) break;
+          await saveSubscriptionEvent({
+            subscriptionId: account.id,
+            event: stripeHistoryEvent(event, subscription),
+            update: (db) =>
+              db.subscription.updateMany({
+                where: { stripeCustomerId: customerId },
+                data: {
+                  provider: "STRIPE",
+                  stripeSubscriptionId: subscriptionId,
+                  status: mapStripeStatus(subscription.status),
+                  currentPeriodEnd: toDate(subscriptionPeriodEnd(subscription)),
+                },
+              }),
           });
         }
         break;
       }
 
       case "customer.subscription.updated": {
-        await syncSubscription(event.data.object.id);
+        await syncSubscription(event, event.data.object.id);
         break;
       }
 
       case "customer.subscription.deleted": {
         const sub = event.data.object;
-        await prisma.subscription.updateMany({
-          where: { stripeSubscriptionId: sub.id, ...NOT_APPLE_OWNED },
-          data: { status: "canceled" },
-        });
+        await recordAndUpdate(event, sub, (db) =>
+          db.subscription.updateMany({
+            where: { stripeSubscriptionId: sub.id, ...NOT_APPLE_OWNED },
+            data: { status: "canceled" },
+          }),
+        );
         break;
       }
 
       case "invoice.paid":
       case "invoice.payment_failed": {
         const subscriptionId = invoiceSubscriptionId(event.data.object);
-        if (subscriptionId) await syncSubscription(subscriptionId);
+        if (subscriptionId) await syncSubscription(event, subscriptionId);
         break;
       }
 

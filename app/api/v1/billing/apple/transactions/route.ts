@@ -5,7 +5,7 @@ import { alertOnFailure } from "@/lib/alert";
 import { ApiError, badRequest, handleApiRequest, readJsonObject, requireAuth } from "@/lib/api-auth";
 import { toSubscriptionResponse } from "@/lib/api-subscription";
 import { AppleVerificationError, verifyTransaction } from "@/lib/apple";
-import { mapAppleTransaction } from "@/lib/apple-subscription";
+import { appleSyncEvent, mapAppleTransaction } from "@/lib/apple-subscription";
 import { applyAppleUpdate, type AppleBillingRow } from "@/lib/services/apple-billing";
 
 const NOT_YOURS = "This App Store subscription belongs to another Odometry account.";
@@ -70,11 +70,11 @@ export async function POST(req: NextRequest) {
     if (!row) throw new ApiError("Subscription not found", 404, "NOT_FOUND");
     if (!belongsTo(row, transaction)) throw new ApiError(NOT_YOURS, 409, "CONFLICT");
 
+    const signedAt = new Date(transaction.signedDate ?? Date.now());
+    const event = appleSyncEvent({ transaction, environment, signedAt });
+
     try {
-      await applyAppleUpdate(row, update, {
-        environment,
-        signedAt: new Date(transaction.signedDate ?? Date.now()),
-      });
+      await applyAppleUpdate(row, update, { environment, signedAt, event });
     } catch (err) {
       if (isUniqueViolation(err)) {
         await alertOnFailure("Apple transaction already linked to another account", err);

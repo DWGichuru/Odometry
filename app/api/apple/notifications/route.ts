@@ -7,7 +7,7 @@ import {
   AppleVerificationError,
   verifyNotification,
 } from "@/lib/apple";
-import { mapAppleNotification } from "@/lib/apple-subscription";
+import { appleNotificationEvent, mapAppleNotification } from "@/lib/apple-subscription";
 import { applyAppleUpdate } from "@/lib/services/apple-billing";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -79,15 +79,21 @@ export async function POST(request: NextRequest) {
     return serverError();
   }
 
-  const update = mapAppleNotification({
-    notificationType: String(notification.notificationType),
-    subtype: notification.subtype ? String(notification.subtype) : undefined,
-    transaction,
-    productId,
-  });
+  const notificationType = String(notification.notificationType);
+  const subtype = notification.subtype ? String(notification.subtype) : undefined;
+  const update = mapAppleNotification({ notificationType, subtype, transaction, productId });
   if (!update || !transaction) return ok();
 
+  const { environment } = verified;
   const signedAt = new Date(notification.signedDate ?? Date.now());
+  const event = appleNotificationEvent({
+    notificationType,
+    subtype,
+    notificationUUID: notification.notificationUUID,
+    transaction,
+    environment,
+    signedAt,
+  });
 
   try {
     const row = await findSubscription(transaction);
@@ -98,7 +104,7 @@ export async function POST(request: NextRequest) {
       );
       return ok();
     }
-    await applyAppleUpdate(row, update, { environment: verified.environment, signedAt });
+    await applyAppleUpdate(row, update, { environment, signedAt, event });
   } catch (err) {
     // The transaction is already linked to another account: retrying cannot fix it.
     if (isUniqueViolation(err)) {

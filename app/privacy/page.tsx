@@ -40,6 +40,11 @@ const PROVIDERS = [
       "Processes subscription payments. Receives your name and email; you give your card details to Stripe directly.",
   },
   {
+    name: "Apple",
+    purpose:
+      "Processes subscriptions bought in the iOS app. Apple handles your payment details and tells us about your subscription's status and charges.",
+  },
+  {
     name: "Resend",
     purpose: "Sends verification and password reset emails. Receives your email address.",
   },
@@ -107,7 +112,7 @@ export default function PrivacyPage() {
             in progress, we store its odometer readings and the time each reading was taken.
           </p>
           <p>
-            <strong className="text-foreground">Photos and screenshots.</strong> When you
+            <strong className="text-foreground">Photos and screenshots.</strong>{" "}When you
             photograph your odometer or upload an earnings screenshot, the image goes to our
             server and on to OpenAI to read the numbers. We keep only the numbers it reads, never
             the image. Shift times come from our server&rsquo;s clock when the photo is
@@ -121,8 +126,10 @@ export default function PrivacyPage() {
           </p>
           <p>
             <strong className="text-foreground">Subscription information.</strong> Your trial end
-            date, subscription status, renewal date, and the customer and subscription IDs Stripe
-            gives us. We never see or store your full card number.
+            date, subscription status, renewal date, and the customer, subscription, and
+            transaction IDs that Stripe or Apple gives us. We also keep a history of changes to
+            your subscription, such as when it started, renewed, failed to renew, or ended, and
+            the amounts charged. We never see or store your full card number.
           </p>
           <p>
             <strong className="text-foreground">Technical information.</strong> Our hosting
@@ -168,7 +175,7 @@ export default function PrivacyPage() {
             <li>To find and fix errors and protect the service from abuse.</li>
             <li>
               To understand how Odometry is used, through totals such as how many accounts are
-              created or deleted.
+              created or deleted, and how many subscriptions start or end.
             </li>
           </ul>
           <p>
@@ -221,15 +228,18 @@ export default function PrivacyPage() {
             <strong className="text-foreground">To delete your account,</strong> go to{" "}
             <strong className="text-foreground">Profile &rarr; Delete account</strong> in the iOS
             app or on the website, or email <Mail />. Deletion is permanent. It immediately
-            removes your profile, shifts, in-progress shifts, insights, and sign-in data from our
-            database. It also deletes your Stripe customer record, which cancels any active
-            subscription. Copies in our database provider&rsquo;s backups expire within 30
-            days. Stripe may keep payment records for as long as financial and tax laws require.
+            removes your profile, shifts, in-progress shifts, insights, subscription history, and
+            sign-in data from our database. It also deletes your Stripe customer record, which
+            cancels any active Stripe subscription. It does not cancel an App Store subscription.
+            Cancel that in your iPhone&rsquo;s settings first. Copies in our database
+            provider&rsquo;s backups expire within 30 days. Stripe may keep payment records for
+            as long as financial and tax laws require.
           </p>
           <p>
             We keep totals, such as how many accounts were deleted in a month, the month they
-            signed up, and their subscription status. These totals don&rsquo;t contain your name,
-            email, or account ID.
+            signed up, and their subscription status. We also keep monthly totals of
+            subscriptions that started, ended (with the general reason), had a failed payment, or
+            recovered from one. These totals don&rsquo;t contain your name, email, or account ID.
           </p>
           <p>
             You can download all of your shifts at any time as a CSV or PDF from the Export page.
