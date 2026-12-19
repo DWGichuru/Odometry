@@ -1,3 +1,6 @@
+import type { AlertContext } from "@/lib/errors";
+import { recordError } from "@/lib/services/errors";
+
 function describeError(err: unknown): string {
     if (!(err instanceof Error)) return String(err);
     // Prisma quotes the rejected input in these messages, which can be driver data.
@@ -5,9 +8,13 @@ function describeError(err: unknown): string {
     return err.message;
 }
 
-export async function alertOnFailure(context: string, err: unknown) {
+/** Logs the error, counts it, and posts it to Slack. Never throws. */
+export async function alertOnFailure(context: AlertContext, err: unknown) {
     console.error(context, err)
+    await Promise.all([recordError(context, err), postToSlack(context, err)]);
+}
 
+async function postToSlack(context: AlertContext, err: unknown) {
     const webhookURL = process.env.SLACK_ALERT_WEBHOOK_URL
     if (!webhookURL) return;
 

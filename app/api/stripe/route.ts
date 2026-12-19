@@ -3,6 +3,7 @@ import type Stripe from "stripe";
 import { getStripe } from "@/lib/stripe";
 import { prisma } from "@/lib/prisma";
 import { alertOnFailure } from "@/lib/alert";
+import { countRejectedWebhook } from "@/lib/services/metrics";
 import { saveSubscriptionEvent, type SubscriptionEventWrite } from "@/lib/services/subscription-history";
 import { stripeHistoryEvent } from "@/lib/stripe-events";
 
@@ -96,6 +97,7 @@ export async function POST(request: NextRequest) {
       process.env.STRIPE_WEBHOOK_SECRET!,
     );
   } catch {
+    if (signature) await countRejectedWebhook("STRIPE");
     return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
   }
 

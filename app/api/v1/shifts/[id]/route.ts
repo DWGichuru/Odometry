@@ -89,7 +89,7 @@ async function handleUpdateShift(id: string, userId: string, body: ShiftUpdateBo
     return toApiShift(updated);
   } catch (err) {
     await alertOnFailure('Failed to update shift', err);
-    throw new Error('Failed to update shift');
+    throw new Error('Failed to update shift', { cause: err });
   }
 }
 
@@ -117,7 +117,7 @@ async function handleDeleteShift(id: string, userId: string): Promise<{ message:
     return { message: 'Shift deleted successfully' };
   } catch (err) {
     await alertOnFailure('Failed to delete shift', err);
-    throw new Error('Failed to delete shift');
+    throw new Error('Failed to delete shift', { cause: err });
   }
 }
 

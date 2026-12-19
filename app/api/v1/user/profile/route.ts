@@ -87,7 +87,7 @@ async function handleUpdateProfile(req: NextRequest): Promise<UserProfile> {
     };
   } catch (err) {
     await alertOnFailure('Failed to update profile', err);
-    throw new Error('Failed to update profile');
+    throw new Error('Failed to update profile', { cause: err });
   }
 }
 

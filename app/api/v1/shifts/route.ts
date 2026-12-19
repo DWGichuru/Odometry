@@ -176,7 +176,7 @@ async function handleCreateShift(req: NextRequest): Promise<{ shiftId: string }>
       if (retried) return retried;
     }
     await alertOnFailure('Failed to create shift', err);
-    throw new Error('Failed to create shift');
+    throw new Error('Failed to create shift', { cause: err });
   }
 }
 

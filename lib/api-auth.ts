@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAccessToken } from "@/lib/jwt";
 import { prisma } from "@/lib/prisma";
+import { recordError } from "@/lib/services/errors";
 import { isFailure, type ServiceErrorCode, type ServiceFailure } from "@/lib/services/result";
 
 export class ApiError extends Error {
@@ -89,6 +90,7 @@ export async function handleApiRequest<T>(
       return createErrorResponse(error.message, error.code, error.statusCode);
     }
     console.error("Unhandled API error:", error);
+    await recordError("Unhandled API error", error);
     return createErrorResponse("An unexpected error occurred", "INTERNAL_ERROR", 500);
   }
 }

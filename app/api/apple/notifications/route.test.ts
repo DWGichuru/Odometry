@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-const { mockVerify, mockFindUnique, mockUpdateMany, mockLock, mockAfter, mockCreateEvent, mockAlert } = vi.hoisted(() => ({
+const { mockVerify, mockFindUnique, mockUpdateMany, mockLock, mockAfter, mockCreateEvent, mockAlert, mockExecute } = vi.hoisted(() => ({
   mockVerify: vi.fn(),
   mockFindUnique: vi.fn(),
   mockUpdateMany: vi.fn(),
@@ -9,6 +9,7 @@ const { mockVerify, mockFindUnique, mockUpdateMany, mockLock, mockAfter, mockCre
   mockAfter: vi.fn(),
   mockCreateEvent: vi.fn(),
   mockAlert: vi.fn(),
+  mockExecute: vi.fn(),
 }));
 
 vi.mock("@/lib/apple", async (importOriginal) => ({
@@ -17,6 +18,7 @@ vi.mock("@/lib/apple", async (importOriginal) => ({
 }));
 vi.mock("@/lib/prisma", () => ({
   prisma: {
+    $executeRaw: mockExecute,
     subscription: { findUnique: mockFindUnique, updateMany: mockUpdateMany },
     $transaction: (run: (tx: unknown) => unknown) =>
       run({
@@ -183,6 +185,37 @@ describe("POST /api/apple/notifications", () => {
 
     expect((await post()).status).toBe(400);
     expect(mockFindUnique).not.toHaveBeenCalled();
+  });
+
+  describe("rejected signatures in production", () => {
+    beforeEach(() => {
+      vi.stubEnv("NODE_ENV", "production");
+      vi.stubEnv("VERCEL_ENV", "production");
+      mockExecute.mockReset().mockResolvedValue(1);
+      mockVerify.mockRejectedValue(new AppleVerificationError(undefined, false));
+    });
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("counts a bad signature without alerting", async () => {
+      expect((await post()).status).toBe(400);
+      expect(mockExecute).toHaveBeenCalledTimes(1);
+      expect(mockExecute.mock.calls[0]).toEqual(expect.arrayContaining(["webhook_rejected", "APPLE"]));
+      expect(mockAlert).not.toHaveBeenCalled();
+    });
+
+    it("doesn't count a call without a payload or a check Apple can retry", async () => {
+      expect((await post({})).status).toBe(400);
+      mockVerify.mockRejectedValue(new AppleVerificationError(undefined, true));
+      expect((await post()).status).toBe(500);
+      expect(mockExecute).not.toHaveBeenCalled();
+    });
+
+    it("still returns 400 when the count fails", async () => {
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      mockExecute.mockRejectedValue(new Error("db down"));
+      expect((await post()).status).toBe(400);
+      log.mockRestore();
+    });
   });
 
   it("returns 500 when revocation could not be checked, so Apple retries", async () => {

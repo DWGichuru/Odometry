@@ -9,8 +9,10 @@ import {
   type AccountHistory,
   type CounterPoint,
   type SnapshotPoint,
+  utcDay,
 } from "@/lib/metrics";
 import { prisma } from "@/lib/prisma";
+import { countsFailures } from "@/lib/services/errors";
 
 // Raw SQL so each write is one atomic statement: concurrent requests can't lose a count.
 // Both return unstarted queries, so callers can put them in a `$transaction([...])`.
@@ -58,6 +60,16 @@ export async function saveWithCounts<T>(
     const results = await prisma.$transaction(changes());
     await alertOnFailure("Daily count failed and was skipped", err);
     return results;
+  }
+}
+
+/** Never throws or alerts: anyone can call the webhook URLs. */
+export async function countRejectedWebhook(dimension: "STRIPE" | "APPLE"): Promise<void> {
+  if (!countsFailures()) return;
+  try {
+    await addToCounter({ day: utcDay(new Date()), metric: "webhook_rejected", dimension, value: 1 });
+  } catch (err) {
+    console.error("Rejected webhook count failed and was skipped", err);
   }
 }
 

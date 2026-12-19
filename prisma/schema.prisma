@@ -308,3 +308,16 @@ model AiCall {
 
   @@index([day])
 }
+
+/// One row per type of error per UTC day. Never store a message, URL, ID, or exact time here.
+model ErrorCount {
+  day     DateTime @db.Date
+  /// A fixed string from the code, or a route pattern such as "render /shifts/[id]/edit".
+  context String
+  name    String
+  /// Empty when the error has no safe code.
+  code    String   @default("")
+  count   Int      @default(1)
+
+  @@id([day, context, name, code])
+}

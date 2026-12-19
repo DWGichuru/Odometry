@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 interface Row {
@@ -12,12 +12,13 @@ interface Row {
 
 type Where = Omit<Partial<Row>, "status"> & { status?: { not: string }; OR?: Partial<Row>[] };
 
-const { rows, saved, mockConstructEvent, mockStripe, mockAlert, mockSaveEvent } = vi.hoisted(() => {
+const { rows, saved, mockConstructEvent, mockStripe, mockAlert, mockSaveEvent, mockExecute } = vi.hoisted(() => {
   const mockConstructEvent = vi.fn();
   return {
     rows: [] as Row[],
     saved: [] as Record<string, unknown>[],
     mockSaveEvent: vi.fn(),
+    mockExecute: vi.fn(),
     mockConstructEvent,
     mockAlert: vi.fn(),
     mockStripe: {
@@ -56,7 +57,7 @@ vi.mock("@/lib/prisma", () => {
       rows
         .filter((row) => row.id === id)
         .map((row) => ({ ...row, isLifetimeFree: false, email: "driver@example.com" })),
-    $executeRaw: vi.fn(),
+    $executeRaw: mockExecute,
     $transaction: (run: (tx: unknown) => unknown) => run(prisma),
   };
   return { prisma };
@@ -175,6 +176,47 @@ describe("POST /api/stripe ownership guard", () => {
     });
     const res = await POST(new NextRequest("http://localhost/api/stripe", { method: "POST", body: "{}" }));
     expect(res.status).toBe(400);
+  });
+
+  describe("rejected signatures in production", () => {
+    beforeEach(() => {
+      vi.stubEnv("NODE_ENV", "production");
+      vi.stubEnv("VERCEL_ENV", "production");
+      mockExecute.mockReset().mockResolvedValue(1);
+      mockConstructEvent.mockImplementationOnce(() => {
+        throw new Error("bad sig");
+      });
+    });
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      mockConstructEvent.mockReset();
+    });
+
+    function post(headers?: Record<string, string>) {
+      return POST(
+        new NextRequest("http://localhost/api/stripe", { method: "POST", body: "{}", headers }),
+      );
+    }
+
+    it("counts a bad signature without alerting", async () => {
+      expect((await post({ "stripe-signature": "bad" })).status).toBe(400);
+      expect(mockExecute).toHaveBeenCalledTimes(1);
+      expect(mockExecute.mock.calls[0]).toEqual(expect.arrayContaining(["webhook_rejected", "STRIPE"]));
+      expect(mockAlert).not.toHaveBeenCalled();
+    });
+
+    it("doesn't count a call without a signature", async () => {
+      expect((await post()).status).toBe(400);
+      expect(mockExecute).not.toHaveBeenCalled();
+    });
+
+    it("still returns 400 when the count fails", async () => {
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      mockExecute.mockRejectedValue(new Error("db down"));
+      expect((await post({ "stripe-signature": "bad" })).status).toBe(400);
+      expect(mockAlert).not.toHaveBeenCalled();
+      log.mockRestore();
+    });
   });
 });
 

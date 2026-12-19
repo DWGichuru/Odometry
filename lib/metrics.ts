@@ -18,6 +18,8 @@ export interface CounterDimensions {
   subscriptions_past_due: "STRIPE" | "APPLE";
   subscriptions_recovered: "STRIPE" | "APPLE";
   subscriptions_ended_by_reason: EndReason | "account_deleted";
+  /** Calls whose signature failed the check. */
+  webhook_rejected: "STRIPE" | "APPLE";
 }
 
 /** Saved once a day, replacing any earlier value for that day. */

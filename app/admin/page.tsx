@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import AdminStat from "@/components/admin/AdminStat";
 import AiUseTable from "@/components/admin/AiUseTable";
 import CurrencyTable from "@/components/admin/CurrencyTable";
+import ErrorTable from "@/components/admin/ErrorTable";
 import FeatureMixTable from "@/components/admin/FeatureMixTable";
 import RetentionTable from "@/components/admin/RetentionTable";
 import WeeklyBarChart from "@/components/admin/WeeklyBarChart";
@@ -23,6 +24,7 @@ import { getRetentionCohorts } from "@/lib/services/admin-retention";
 import { getSubscriptionStats } from "@/lib/services/admin-subscriptions";
 import { getDriverTotals } from "@/lib/services/admin-totals";
 import { getAiUse } from "@/lib/services/ai-usage";
+import { getErrorStats } from "@/lib/services/errors";
 import { getAccountHistory } from "@/lib/services/metrics";
 import { LIFETIME_FREE_CAP, PRO_PRICE_USD } from "@/lib/subscription";
 import { kmToMiles } from "@/lib/units";
@@ -47,6 +49,7 @@ export default async function AdminPage() {
     subscriptions,
     featureUse,
     aiUse,
+    errors,
     totals,
   ] = await Promise.all([
     getGrowthStats(),
@@ -57,6 +60,7 @@ export default async function AdminPage() {
     getSubscriptionStats(),
     getFeatureUseStats(),
     getAiUse(),
+    getErrorStats(),
     getDriverTotals(),
   ]);
   const thisWeek = growth.weekly[growth.weekly.length - 1];
@@ -307,6 +311,40 @@ export default async function AdminPage() {
           from OpenAI&rsquo;s list prices.
           {aiUse.withoutCost > 0 &&
             ` Answered requests missing from the costs: ${aiUse.withoutCost.toLocaleString("en-US")}.`}
+        </p>
+      </section>
+
+      <h2 className="mt-6 mb-2 text-[15px] font-semibold tracking-[-0.01em]">Errors</h2>
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <AdminStat
+          label="Errors"
+          value={errors.last30Days.toLocaleString("en-US")}
+          detail={`Last ${MONTHLY_DAYS} days`}
+        />
+        <AdminStat
+          label="Errors this week"
+          value={errors.last7Days.toLocaleString("en-US")}
+          detail={`Last 7 days. ${errors.previous7Days.toLocaleString("en-US")} in the 7 days before`}
+        />
+        <AdminStat
+          label="Rejected webhooks"
+          value={(errors.rejectedWebhooks.stripe + errors.rejectedWebhooks.apple).toLocaleString("en-US")}
+          detail={`${errors.rejectedWebhooks.stripe} Stripe, ${errors.rejectedWebhooks.apple} App Store. Bad signature, last ${MONTHLY_DAYS} days`}
+        />
+      </div>
+
+      <section className="rounded-lg border border-border bg-surface p-5 shadow-md">
+        <div className="mb-3 flex items-baseline justify-between">
+          <h3 className="text-[15px] font-semibold tracking-[-0.01em]">Most frequent errors</h3>
+          <span className="text-xs font-medium text-muted">Last {MONTHLY_DAYS} days (UTC)</span>
+        </div>
+        <ErrorTable types={errors.types} />
+        <p className="mt-3 text-xs text-muted">
+          {errors.hiddenTypes > 0 &&
+            `Less frequent types not shown: ${errors.hiddenTypes.toLocaleString("en-US")}. `}
+          Includes admin, demo, and test accounts, because errors aren&rsquo;t linked to an
+          account. Counts are failures, not drivers affected: one retry can add several. Browser
+          and iOS errors aren&rsquo;t counted.
         </p>
       </section>
 

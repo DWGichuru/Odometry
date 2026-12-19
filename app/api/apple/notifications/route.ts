@@ -9,6 +9,7 @@ import {
 } from "@/lib/apple";
 import { appleNotificationEvent, mapAppleNotification } from "@/lib/apple-subscription";
 import { applyAppleUpdate } from "@/lib/services/apple-billing";
+import { countRejectedWebhook } from "@/lib/services/metrics";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function ok() {
@@ -56,6 +57,7 @@ async function verify(signedPayload: string) {
     return { verified: await verifyNotification(signedPayload) };
   } catch (err) {
     if (err instanceof AppleVerificationError && !err.retryable) {
+      await countRejectedWebhook("APPLE");
       return { response: badRequest("Invalid signature") };
     }
     await alertOnFailure("Apple notification verification failed", err);

@@ -51,7 +51,7 @@
     - [x] 21b-2. Backfill - skipped on 2026-12-18, not built: there were no paying customers before 21b-1, so there is no history to recover
     - [ ] 21b-3. Churn and revenue on `/admin` - churn, recovery from failed payments, drivers who turned off renewal, and past MRR
   - [x] 21c. AI usage tracking - record outcome, tokens, cost, and duration for each AI call without photos, prompts, or user IDs
-  - [ ] 21d. Error tracking - daily error counts by type, including unhandled API and page errors, with personal data kept out
+  - [x] 21d. Error tracking - daily error counts by type, including unhandled API and page errors, with personal data kept out
 - [ ] 22. **Admin dashboard redesign** - rebuild `/admin` to match the approved mockups: Overview, Drivers, Revenue, and Usage tabs, light and dark themes, a 30-day, 90-day, or all-time period control, and charts with table views, plus designs for falling, empty, loading, and failed states. Shows real data only, so a trend with no recorded history says so (mockups: `prototypes/admin-*.html`; reference images: `blueprint/reference/admin-redesign/`)
 - [ ] 23. **Outside data on the admin dashboard** - bring in the revenue and cost figures only vendors hold (plan: `blueprint/reference/admin-dashboard/02-outside-sources-plan.md`)
   - [ ] 23a. Vendor links - a card on `/admin` linking to App Store Connect, Vercel, Resend, Stripe, and OpenAI, saying what to check in each

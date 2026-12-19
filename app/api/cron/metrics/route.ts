@@ -4,9 +4,9 @@ import { saveAiTotals } from "@/lib/services/ai-usage";
 import { saveDailySnapshot } from "@/lib/services/metrics";
 
 const JOBS = [
-  { name: "Daily snapshot", run: saveDailySnapshot },
-  { name: "Daily AI totals", run: saveAiTotals },
-];
+  { name: "Daily snapshot", failure: "Daily snapshot failed", run: saveDailySnapshot },
+  { name: "Daily AI totals", failure: "Daily AI totals failed", run: saveAiTotals },
+] as const;
 
 /** Called once a day by Vercel Cron; the schedule is in vercel.json. */
 export async function GET(request: NextRequest) {
@@ -16,12 +16,12 @@ export async function GET(request: NextRequest) {
   }
 
   const failed: string[] = [];
-  for (const { name, run } of JOBS) {
+  for (const { name, failure, run } of JOBS) {
     try {
       await run();
     } catch (err) {
       failed.push(name);
-      await alertOnFailure(`${name} failed`, err);
+      await alertOnFailure(failure, err);
     }
   }
 

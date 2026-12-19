@@ -143,6 +143,11 @@ export default function PrivacyPage() {
             it cost. These records don&rsquo;t contain your name, account ID, photos, or shift
             details. We delete them after about 90 days and keep only daily totals.
           </p>
+          <p>
+            <strong className="text-foreground">Error records.</strong>{" "}When something goes
+            wrong, we add to a daily count of that type of error. These counts don&rsquo;t contain
+            your name, email, account ID, or shift details.
+          </p>
         </Section>
 
         <Section id="device" title="2. Device permissions and storage">

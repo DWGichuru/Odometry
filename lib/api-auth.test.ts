@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 const { mockPrisma } = vi.hoisted(() => ({
-  mockPrisma: { user: { findUnique: vi.fn() } },
+  mockPrisma: { user: { findUnique: vi.fn() }, $executeRaw: vi.fn() },
 }));
 
 vi.mock("@/lib/prisma", () => ({ prisma: mockPrisma }));
@@ -14,6 +14,7 @@ import {
   requireAuth,
   unwrap,
 } from "@/lib/api-auth";
+import { alertOnFailure } from "@/lib/alert";
 import { generateTokens } from "@/lib/jwt";
 import { fail } from "@/lib/services/result";
 
@@ -135,5 +136,48 @@ describe("handleApiRequest", () => {
     expect(body.code).toBe("INTERNAL_ERROR");
     expect(JSON.stringify(body)).not.toContain("secret");
     spy.mockRestore();
+  });
+
+  describe("in production", () => {
+    beforeEach(() => {
+      mockPrisma.$executeRaw.mockReset().mockResolvedValue(1);
+      vi.stubEnv("NODE_ENV", "production");
+      vi.stubEnv("VERCEL_ENV", "production");
+      vi.stubEnv("SLACK_ALERT_WEBHOOK_URL", "");
+      vi.spyOn(console, "error").mockImplementation(() => {});
+    });
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      vi.restoreAllMocks();
+    });
+
+    it("counts an unhandled error", async () => {
+      await handleApiRequest(() => {
+        throw new TypeError("x");
+      });
+      expect(mockPrisma.$executeRaw).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.$executeRaw.mock.calls[0]).toContain("Unhandled API error");
+    });
+
+    it("doesn't count an ApiError", async () => {
+      await handleApiRequest(() => {
+        throw new ApiError("Shift not found", 404, "NOT_FOUND");
+      });
+      expect(mockPrisma.$executeRaw).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["rethrown", (err: Error) => err],
+      ["wrapped", (err: Error) => new Error("Failed to create shift", { cause: err })],
+    ])("counts an alerted error once when it is %s", async (_label, next) => {
+      const res = await handleApiRequest(async () => {
+        const err = new Error("db down");
+        await alertOnFailure("Failed to create shift", err);
+        throw next(err);
+      });
+      expect(res.status).toBe(500);
+      expect(mockPrisma.$executeRaw).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.$executeRaw.mock.calls[0]).toContain("Failed to create shift");
+    });
   });
 });
