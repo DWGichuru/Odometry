@@ -20,6 +20,7 @@ import { getGrowthStats } from "@/lib/services/admin-growth";
 import { getRetentionCohorts } from "@/lib/services/admin-retention";
 import { getSubscriptionStats } from "@/lib/services/admin-subscriptions";
 import { getDriverTotals } from "@/lib/services/admin-totals";
+import { getAccountHistory } from "@/lib/services/metrics";
 import { LIFETIME_FREE_CAP, PRO_PRICE_USD } from "@/lib/subscription";
 import { kmToMiles } from "@/lib/units";
 
@@ -28,11 +29,16 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+function formatDay(day: Date): string {
+  return day.toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" });
+}
+
 export default async function AdminPage() {
   await requireAdmin();
-  const [growth, activation, engagement, retention, subscriptions, featureUse, totals] =
+  const [growth, history, activation, engagement, retention, subscriptions, featureUse, totals] =
     await Promise.all([
       getGrowthStats(),
+      getAccountHistory(),
       getActivationStats(),
       getEngagementStats(),
       getRetentionCohorts(),
@@ -41,19 +47,20 @@ export default async function AdminPage() {
       getDriverTotals(),
     ]);
   const thisWeek = growth.weekly[growth.weekly.length - 1];
+  const since = history.countingSince && formatDay(history.countingSince);
 
   return (
     <div className="mx-auto w-full max-w-4xl flex-1 p-4">
       <div className="pt-2 pb-4">
         <h1 className="text-2xl font-bold tracking-tight">Admin</h1>
         <p className="mt-1 text-[13px] text-muted">
-          Leaves out admin, demo, and test accounts. Deleted accounts and shifts are gone
-          from the database, so past figures can shrink.
+          Leaves out admin, demo, and test accounts. Only the deletion counts under Growth
+          include deleted accounts, so other past figures can shrink.
         </p>
       </div>
 
       <h2 className="mb-2 text-[15px] font-semibold tracking-[-0.01em]">Growth</h2>
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className="mb-2 grid grid-cols-2 gap-3 sm:grid-cols-3">
         <AdminStat label="Total accounts" value={growth.totalUsers.toLocaleString("en-US")} />
         <AdminStat
           label="Email verified"
@@ -65,7 +72,31 @@ export default async function AdminPage() {
           value={thisWeek.count.toLocaleString("en-US")}
           detail={`Since ${thisWeek.label} (UTC)`}
         />
+        <AdminStat
+          label="Accounts ever created"
+          value={since ? (growth.totalUsers + history.deleted).toLocaleString("en-US") : "No data yet"}
+          detail={since ? `Not counting deletions before ${since}` : "Counting hasn't started"}
+        />
+        <AdminStat
+          label="Accounts deleted"
+          value={since ? history.deleted.toLocaleString("en-US") : "No data yet"}
+          detail={since ? `Since ${since} (UTC)` : "Counting hasn't started"}
+        />
+        <AdminStat
+          label="Deleted while paying"
+          value={since ? history.deletedWhilePaying.toLocaleString("en-US") : "No data yet"}
+          detail={
+            since
+              ? `Of ${history.deleted.toLocaleString("en-US")} deleted accounts`
+              : "Counting hasn't started"
+          }
+        />
       </div>
+      <p className="mb-4 text-xs text-muted">
+        {history.lastSnapshot
+          ? `Last daily snapshot: ${formatDay(history.lastSnapshot)} (UTC)`
+          : "No daily snapshot yet"}
+      </p>
 
       <section className="rounded-lg border border-border bg-surface p-5 shadow-md">
         <div className="mb-3 flex items-baseline justify-between">

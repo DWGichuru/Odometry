@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: "How Odometry collects, uses, shares, and deletes your data.",
 };
 
-const LAST_UPDATED = "November 11, 2026";
+const LAST_UPDATED = "December 18, 2026";
 const CONTACT_EMAIL = "privacy@odometry.app";
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
@@ -166,6 +166,10 @@ export default function PrivacyPage() {
             <li>To create and secure your account, verify your email, and reset your password.</li>
             <li>To run your free trial, process subscription payments, and decide whether you have access.</li>
             <li>To find and fix errors and protect the service from abuse.</li>
+            <li>
+              To understand how Odometry is used, through totals such as how many accounts are
+              created or deleted.
+            </li>
           </ul>
           <p>
             We do not use your data for advertising, sell it, or share it for cross-context
@@ -221,6 +225,11 @@ export default function PrivacyPage() {
             database. It also deletes your Stripe customer record, which cancels any active
             subscription. Copies in our database provider&rsquo;s backups expire within 30
             days. Stripe may keep payment records for as long as financial and tax laws require.
+          </p>
+          <p>
+            We keep totals, such as how many accounts were deleted in a month, the month they
+            signed up, and their subscription status. These totals don&rsquo;t contain your name,
+            email, or account ID.
           </p>
           <p>
             You can download all of your shifts at any time as a CSV or PDF from the Export page.

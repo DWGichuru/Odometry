@@ -6,6 +6,7 @@ import { getStripe } from "@/lib/stripe";
 import { sendVerificationEmail } from "@/actions/verify-email";
 import { alertOnFailure } from "@/lib/alert";
 import { getCountryPreset } from "@/lib/countries";
+import { createAccount } from "@/lib/services/account";
 
 export async function register(
   _prevState: { error?: string; success?: boolean },
@@ -46,25 +47,12 @@ export async function register(
 
   const hashedPassword = await bcrypt.hash(password, 10);
 
-  const trialEnd = new Date();
-  trialEnd.setMonth(trialEnd.getMonth() + 1);
-
-  const user = await prisma.user.create({
-    data: {
-      name,
-      email,
-      credential: {
-        create: { hashedPassword },
-      },
-      subscription: {
-        create: {
-          freeTrialEndsAt: trialEnd,
-          status: "trialing",
-        },
-      },
-      currency: preset.currency,
-      distanceUnit: preset.distanceUnit
-    },
+  const user = await createAccount({
+    name,
+    email,
+    hashedPassword,
+    currency: preset.currency,
+    distanceUnit: preset.distanceUnit,
   });
 
   try {

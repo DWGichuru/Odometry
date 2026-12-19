@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { mockPrisma, mockDeleteCustomer, mockCompare } = vi.hoisted(() => ({
   mockPrisma: {
-    user: { findUnique: vi.fn(), delete: vi.fn() },
+    user: { create: vi.fn(), findUnique: vi.fn(), delete: vi.fn() },
     verificationToken: { deleteMany: vi.fn() },
+    $executeRaw: vi.fn(),
     $transaction: vi.fn(),
   },
   mockDeleteCustomer: vi.fn(),
@@ -15,17 +16,27 @@ vi.mock("@/lib/stripe", () => ({ deleteCustomer: mockDeleteCustomer }));
 vi.mock("@/lib/alert", () => ({ alertOnFailure: vi.fn() }));
 vi.mock("bcryptjs", () => ({ default: { compare: mockCompare } }));
 
-import { deleteAccount } from "@/lib/services/account";
+import { alertOnFailure } from "@/lib/alert";
+import { createAccount, deleteAccount } from "@/lib/services/account";
 
+const SUBSCRIPTION = {
+  stripeCustomerId: "cus_1" as string | null,
+  status: "active",
+  provider: "STRIPE",
+  appleEnvironment: null,
+  freeTrialEndsAt: new Date("2026-11-30T00:00:00Z"),
+  isLifetimeFree: false,
+};
 const CREDENTIALS_USER = {
   email: "driver@example.com",
+  createdAt: new Date("2026-10-31T00:00:00Z"),
   credential: { hashedPassword: "hash" },
-  subscription: { stripeCustomerId: "cus_1" },
+  subscription: SUBSCRIPTION,
 };
 const GOOGLE_USER = {
-  email: "driver@example.com",
+  ...CREDENTIALS_USER,
   credential: null,
-  subscription: { stripeCustomerId: null },
+  subscription: { ...SUBSCRIPTION, stripeCustomerId: null },
 };
 
 beforeEach(() => {
@@ -33,6 +44,7 @@ beforeEach(() => {
   mockPrisma.user.findUnique.mockResolvedValue(CREDENTIALS_USER);
   mockPrisma.user.delete.mockReturnValue("delete-user");
   mockPrisma.verificationToken.deleteMany.mockReturnValue("delete-tokens");
+  mockPrisma.$executeRaw.mockReturnValue("add-count");
   mockPrisma.$transaction.mockResolvedValue([]);
   mockCompare.mockResolvedValue(true);
   mockDeleteCustomer.mockResolvedValue(undefined);
@@ -48,7 +60,13 @@ describe("deleteAccount", () => {
       where: { identifier: "driver@example.com" },
     });
     expect(mockPrisma.user.delete).toHaveBeenCalledWith({ where: { id: "user-1" } });
-    expect(mockPrisma.$transaction).toHaveBeenCalledWith(["delete-tokens", "delete-user"]);
+    expect(mockPrisma.$transaction).toHaveBeenCalledExactlyOnceWith([
+      "add-count",
+      "add-count",
+      "add-count",
+      "delete-tokens",
+      "delete-user",
+    ]);
     expect(mockDeleteCustomer.mock.invocationCallOrder[0]).toBeLessThan(
       mockPrisma.$transaction.mock.invocationCallOrder[0],
     );
@@ -57,7 +75,7 @@ describe("deleteAccount", () => {
   it("skips Stripe when the user never had a customer", async () => {
     mockPrisma.user.findUnique.mockResolvedValue({
       ...CREDENTIALS_USER,
-      subscription: { stripeCustomerId: null },
+      subscription: { ...SUBSCRIPTION, stripeCustomerId: null },
     });
 
     expect(await deleteAccount("user-1", "secret")).toEqual({ success: true });
@@ -94,10 +112,113 @@ describe("deleteAccount", () => {
     expect(mockPrisma.$transaction).not.toHaveBeenCalled();
   });
 
+  it("counts the state from before Stripe cancels the subscription", async () => {
+    const subscription = { ...SUBSCRIPTION };
+    mockPrisma.user.findUnique.mockResolvedValue({ ...CREDENTIALS_USER, subscription });
+    mockDeleteCustomer.mockImplementation(async () => {
+      subscription.status = "canceled";
+    });
+
+    await deleteAccount("user-1", "secret");
+
+    const counted = mockPrisma.$executeRaw.mock.calls.map(([, , metric, dimension]) => [metric, dimension]);
+    expect(counted).toEqual([
+      ["account_deletions", ""],
+      ["account_deletions_by_cohort", "2026-10"],
+      ["account_deletions_by_state", "paying"],
+    ]);
+  });
+
+  it("deletes an internal account without counting it", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({ ...CREDENTIALS_USER, email: "e2e@odometry.dev" });
+
+    expect(await deleteAccount("user-1", "secret")).toEqual({ success: true });
+    expect(mockPrisma.$transaction).toHaveBeenCalledExactlyOnceWith(["delete-tokens", "delete-user"]);
+  });
+
+  it("still deletes the account when the count fails, and alerts", async () => {
+    const error = new Error("count failed");
+    mockPrisma.$transaction.mockRejectedValueOnce(error);
+
+    expect(await deleteAccount("user-1", "secret")).toEqual({ success: true });
+    expect(mockPrisma.$transaction).toHaveBeenLastCalledWith(["delete-tokens", "delete-user"]);
+    expect(alertOnFailure).toHaveBeenCalledExactlyOnceWith(expect.any(String), error);
+  });
+
   it("returns NOT_FOUND when the user is already gone", async () => {
     mockPrisma.user.findUnique.mockResolvedValue(null);
 
     expect(await deleteAccount("user-1", "secret")).toMatchObject({ code: "NOT_FOUND" });
     expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe("createAccount", () => {
+  const ACCOUNT = {
+    name: "Driver",
+    email: "driver@example.com",
+    hashedPassword: "hash",
+    currency: "CAD",
+    distanceUnit: "KM" as const,
+  };
+  const USER = { id: "user-1" };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date("2026-12-18T12:00:00Z") });
+    vi.stubEnv("ADMIN_EMAILS", "owner@example.com");
+    mockPrisma.user.create.mockReturnValue("create-user");
+    mockPrisma.$executeRaw.mockReturnValue("add-count");
+    mockPrisma.$transaction.mockImplementation(async (queries: string[]) =>
+      queries.map((query) => (query === "create-user" ? USER : 1)),
+    );
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  it("creates the account with a one-month trial and counts it in one transaction", async () => {
+    expect(await createAccount(ACCOUNT)).toBe(USER);
+
+    expect(mockPrisma.user.create).toHaveBeenCalledWith({
+      data: {
+        name: "Driver",
+        email: "driver@example.com",
+        currency: "CAD",
+        distanceUnit: "KM",
+        credential: { create: { hashedPassword: "hash" } },
+        subscription: {
+          create: { freeTrialEndsAt: new Date("2027-01-18T12:00:00Z"), status: "trialing" },
+        },
+      },
+    });
+    expect(mockPrisma.$transaction).toHaveBeenCalledExactlyOnceWith(["add-count", "create-user"]);
+    expect(mockPrisma.$executeRaw.mock.calls[0].slice(1)).toEqual(["2026-12-18", "signups", "", 1]);
+  });
+
+  it.each(["owner@example.com", "demo@odometry.app", "e2e@odometry.dev"])(
+    "creates %s without counting it",
+    async (email) => {
+      expect(await createAccount({ ...ACCOUNT, email })).toBe(USER);
+      expect(mockPrisma.$transaction).toHaveBeenCalledExactlyOnceWith(["create-user"]);
+    },
+  );
+
+  it("still creates the account when the count fails, and alerts", async () => {
+    const error = new Error("count failed");
+    mockPrisma.$transaction.mockRejectedValueOnce(error);
+
+    expect(await createAccount(ACCOUNT)).toBe(USER);
+    expect(mockPrisma.$transaction).toHaveBeenLastCalledWith(["create-user"]);
+    expect(alertOnFailure).toHaveBeenCalledExactlyOnceWith(expect.any(String), error);
+  });
+
+  it("throws for a duplicate email without counting or alerting", async () => {
+    mockPrisma.$transaction.mockRejectedValue(new Error("Unique constraint failed"));
+
+    await expect(createAccount(ACCOUNT)).rejects.toThrow("Unique constraint failed");
+    expect(mockPrisma.$transaction).toHaveBeenLastCalledWith(["create-user"]);
+    expect(alertOnFailure).not.toHaveBeenCalled();
   });
 });

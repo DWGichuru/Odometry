@@ -6,6 +6,7 @@ import { sendVerificationEmail } from '@/actions/verify-email';
 import { ApiError, badRequest, handleApiRequest, readJsonObject } from '@/lib/api-auth';
 import { getCountryPreset } from '@/lib/countries';
 import { alertOnFailure } from '@/lib/alert';
+import { createAccount } from '@/lib/services/account';
 
 interface SignUpRequest {
   name: string;
@@ -66,27 +67,12 @@ async function handleSignUp(req: NextRequest): Promise<SignUpResponse> {
   // Hash password
   const hashedPassword = await bcrypt.hash(password, 10);
 
-  // Calculate trial end date (30 days from now)
-  const trialEnd = new Date();
-  trialEnd.setMonth(trialEnd.getMonth() + 1);
-
-  // Create user with credential and subscription
-  const user = await prisma.user.create({
-    data: {
-      name: name.trim(),
-      email: normalizedEmail,
-      currency: preset.currency,
-      distanceUnit: preset.distanceUnit,
-      credential: {
-        create: { hashedPassword },
-      },
-      subscription: {
-        create: {
-          freeTrialEndsAt: trialEnd,
-          status: 'trialing',
-        },
-      },
-    },
+  const user = await createAccount({
+    name: name.trim(),
+    email: normalizedEmail,
+    hashedPassword,
+    currency: preset.currency,
+    distanceUnit: preset.distanceUnit,
   });
 
   // Create Stripe customer (non-blocking)

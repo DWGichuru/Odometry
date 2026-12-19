@@ -11,14 +11,26 @@ export interface SubscriptionRow {
   isLifetimeFree: boolean;
 }
 
-export type SubscriptionState =
-  | "lifetime"
-  | "sandbox"
-  | "paying"
-  | "pastDue"
-  | "canceled"
-  | "trial"
-  | "expired";
+/** The columns subscriptionState needs, for a Prisma `select`. */
+export const SUBSCRIPTION_ROW_SELECT = {
+  status: true,
+  provider: true,
+  appleEnvironment: true,
+  freeTrialEndsAt: true,
+  isLifetimeFree: true,
+} as const;
+
+export const SUBSCRIPTION_STATES = [
+  "lifetime",
+  "sandbox",
+  "paying",
+  "pastDue",
+  "canceled",
+  "trial",
+  "expired",
+] as const;
+
+export type SubscriptionState = (typeof SUBSCRIPTION_STATES)[number];
 
 export interface SubscriptionStats {
   trials: number;

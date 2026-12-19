@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isAdminAccount, parseAdminEmails, realUserWhere } from "./admin";
+import { isAdminAccount, isInternalEmail, parseAdminEmails, realUserWhere } from "./admin";
 
 const verified = new Date("2026-01-01T00:00:00Z");
 
@@ -44,6 +44,33 @@ describe("isAdminAccount", () => {
 describe("realUserWhere", () => {
   it("excludes admins, the demo account, and the test domain", () => {
     expect(realUserWhere(["owner@example.com"])).toEqual({
+      NOT: {
+        OR: [
+          { email: { in: ["demo@odometry.app", "owner@example.com"] } },
+          { email: { endsWith: "@odometry.dev" } },
+        ],
+      },
+    });
+  });
+});
+
+describe("isInternalEmail", () => {
+  const admins = ["owner@example.com"];
+
+  it("matches admin, demo, and test accounts regardless of case", () => {
+    expect(isInternalEmail("Owner@Example.com", admins)).toBe(true);
+    expect(isInternalEmail("demo@odometry.app", admins)).toBe(true);
+    expect(isInternalEmail("e2e@odometry.dev", admins)).toBe(true);
+  });
+
+  it("does not match real drivers, including lookalike domains", () => {
+    expect(isInternalEmail("driver@example.com", admins)).toBe(false);
+    expect(isInternalEmail("driver@odometry.dev.example.com", admins)).toBe(false);
+    expect(isInternalEmail("driver@example.com", [])).toBe(false);
+  });
+
+  it("uses the same rules as realUserWhere", () => {
+    expect(realUserWhere(admins)).toEqual({
       NOT: {
         OR: [
           { email: { in: ["demo@odometry.app", "owner@example.com"] } },

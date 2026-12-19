@@ -45,7 +45,7 @@
   - [x] 20c. Subscriptions and estimated revenue - active, ending-soon, and expired trials, trial-to-paid conversion, payers by provider, estimated MRR, past due, canceled, and lifetime-free slots used
   - [x] 20d. Feature use and driver totals - entry method and platform mix, multi-app shifts, stuck shift sessions, insight use, plus hours, trips, distance, and earnings by currency
 - [ ] 21. **Business history** - keep the facts the app currently overwrites or deletes, so churn, past revenue, AI cost, and failures can be measured (plan: `blueprint/reference/admin-dashboard/03-data-loss-plan.md`)
-  - [ ] 21a. Anonymous daily totals - count sign-ups and account deletions without personal data, plus a daily snapshot of user and subscriber totals
+  - [x] 21a. Anonymous daily totals - count sign-ups and account deletions without personal data, plus a daily snapshot of user and subscriber totals
   - [ ] 21b. Subscription history - record every Stripe and Apple change with reason and amount, with a one-time backfill, so churn and past MRR can be measured
   - [ ] 21c. AI usage tracking - record outcome, tokens, cost, and duration for each AI call without photos, prompts, or user IDs
   - [ ] 21d. Error tracking - daily error counts by type, including unhandled API and page errors, with personal data kept out
