@@ -69,7 +69,7 @@ user row does not expose credentials or grant paid access.
 - **Admin statistics** - calculated from the tables above when the admin page loads,
   so the first version stores nothing new. Results are totals and rates, never an
   individual driver's earnings, and leave out internal accounts (admin, demo, test)
-- **Planned history and events** (features 21 to 23) - daily totals, subscription
+- **Planned history and events** (features 21, 23, and 24) - daily totals, subscription
   changes, AI call records, error counts, and product events. None may hold photos,
   prompts, or earnings, and anything linked to an account is deleted with it. Models
   are proposed in `blueprint/reference/admin-dashboard/` and locked in each spec
@@ -91,7 +91,7 @@ user row does not expose credentials or grant paid access.
 | Auth        | NextAuth v5 (email + Google)                                                    |
 | Payments    | Stripe (subscriptions)                                                          |
 | Deployment  | Vercel                                                                          |
-| Monitoring  | Sentry (#24)                                                                    |
+| Monitoring  | Sentry (#25)                                                                    |
 
 > Screenshots and odometer photos are processed for extraction and not stored, so
 > the MVP needs no object storage.

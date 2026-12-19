@@ -52,13 +52,14 @@
     - [ ] 21b-3. Churn and revenue on `/admin` - churn, recovery from failed payments, drivers who turned off renewal, and past MRR
   - [x] 21c. AI usage tracking - record outcome, tokens, cost, and duration for each AI call without photos, prompts, or user IDs
   - [ ] 21d. Error tracking - daily error counts by type, including unhandled API and page errors, with personal data kept out
-- [ ] 22. **Outside data on the admin dashboard** - bring in the revenue and cost figures only vendors hold (plan: `blueprint/reference/admin-dashboard/02-outside-sources-plan.md`)
-  - [ ] 22a. Vendor links - a card on `/admin` linking to App Store Connect, Vercel, Resend, Stripe, and OpenAI, saying what to check in each
-  - [ ] 22b. Daily metrics job and Stripe revenue - a protected daily job, plus real MRR, net revenue, refunds, fees, and checkout abandonment
-  - [ ] 22c. OpenAI billed cost - daily AI spend compared with the app's own usage records from 21c
-  - [ ] 22d. App Store sales - daily downloads, proceeds, and paid subscribers, plus combined Stripe and Apple revenue; build after the first App Store sales
-- [ ] 23. **Product event tracking** - privacy-safe usage events for web and iOS (plan: `blueprint/reference/admin-dashboard/01-in-app-tracking-plan.md`)
-  - [ ] 23a. Server events - sign-ups, photo readings, corrections, sessions, insights, exports, and checkouts, with the privacy policy update, opt-out, and 13-month retention
-  - [ ] 23b. Web visits and funnels - cookieless page views, traffic source, and sign-up, capture, and checkout drop-off
-  - [ ] 23c. iOS events and usage panels - API support for app version, opens, and corrections, plus admin dashboard panels for the new metrics
-- [ ] 24. **Sentry error monitoring** - capture unhandled web errors and iOS crashes, with personal data scrubbed (plan: `blueprint/reference/admin-dashboard/02-outside-sources-plan.md`)
+- [ ] 22. **Admin dashboard redesign** - rebuild `/admin` to match the approved mockups: Overview, Drivers, Revenue, and Usage tabs, light and dark themes, a 30-day, 90-day, or all-time period control, and charts with table views, plus designs for falling, empty, loading, and failed states. Shows real data only, so a trend with no recorded history says so (mockups: `prototypes/admin-*.html`; reference images: `blueprint/reference/admin-redesign/`)
+- [ ] 23. **Outside data on the admin dashboard** - bring in the revenue and cost figures only vendors hold (plan: `blueprint/reference/admin-dashboard/02-outside-sources-plan.md`)
+  - [ ] 23a. Vendor links - a card on `/admin` linking to App Store Connect, Vercel, Resend, Stripe, and OpenAI, saying what to check in each
+  - [ ] 23b. Daily metrics job and Stripe revenue - a protected daily job, plus real MRR, net revenue, refunds, fees, and checkout abandonment
+  - [ ] 23c. OpenAI billed cost - daily AI spend compared with the app's own usage records from 21c
+  - [ ] 23d. App Store sales - daily downloads, proceeds, and paid subscribers, plus combined Stripe and Apple revenue; build after the first App Store sales
+- [ ] 24. **Product event tracking** - privacy-safe usage events for web and iOS (plan: `blueprint/reference/admin-dashboard/01-in-app-tracking-plan.md`)
+  - [ ] 24a. Server events - sign-ups, photo readings, corrections, sessions, insights, exports, and checkouts, with the privacy policy update, opt-out, and 13-month retention
+  - [ ] 24b. Web visits and funnels - cookieless page views, traffic source, and sign-up, capture, and checkout drop-off
+  - [ ] 24c. iOS events and usage panels - API support for app version, opens, and corrections, plus admin dashboard panels for the new metrics
+- [ ] 25. **Sentry error monitoring** - capture unhandled web errors and iOS crashes, with personal data scrubbed (plan: `blueprint/reference/admin-dashboard/02-outside-sources-plan.md`)

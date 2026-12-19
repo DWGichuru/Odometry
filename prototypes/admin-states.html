@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en" data-period="30">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin states | Odometry prototype</title>
+<script>
+  const root = document.documentElement.dataset, stored = (k) => { try { return localStorage.getItem(k); } catch {} };
+  root.theme = stored("admin-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  root.period = stored("admin-period") || "30";
+</script>
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+<div class="page">
+<header class="topbar">
+  <div class="brand"><img src="../public/icons/icon-96x96.png" alt="">Odometry</div>
+  <nav class="tabs" aria-label="Admin sections"><a href="admin-overview.html">Overview</a><a href="admin-drivers.html">Drivers</a><a href="admin-revenue.html">Revenue</a><a href="admin-usage.html">Usage</a></nav>
+  <div class="top-actions"><a class="sample" href="admin-states.html" aria-current="page">Sample data<span class="wide-only">: other states</span></a><button class="theme-switch" type="button" aria-label="Switch between light and dark"><svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.500 14A8.500 8.500 0 1 1 10 3.500 7 7 0 0 0 20.500 14z"/></svg><svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/></svg></button></div>
+</header>
+<main>
+<div class="page-head"><div><h1>Other states</h1><p>How the dashboard looks when things are not going well, or the data is not there. All figures are made up.</p></div></div>
+<nav class="jump" aria-label="States"><a href="#bad-month">A bad month</a><a href="#little-data">Little or no data</a><a href="#failed">Failed to load</a><a href="#loading">Loading</a></nav>
+<section class="state" id="bad-month"><h2>A bad month</h2><p>As of January 17, 2027. Sign-ups and paying drivers fall, and retention is flat.</p>
+<div class="grid">
+<section class="card stat s3 lead">
+  <div class="stat-top"><div><h2>New accounts</h2><p class="when">Last 30 days</p></div><span class="holder"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.4a6.5 6.5 0 0 1 3.5 5.6"/></svg></span></div>
+  <p class="stat-value">612<span class="delta down"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M5.500 12.500 12 19l6.500-6.500"/></svg><span class="sr-only">Down </span>23%</span></p><p class="stat-foot">794 in the 30 days before</p>
+</section>
+<section class="card stat s3 ">
+  <div class="stat-top"><div><h2>Week 4 retention</h2><p class="when">December sign-ups</p></div><span class="holder"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="5" width="17" height="15.500" rx="2.500"/><path d="M3.500 10h17M8 2.500V6M16 2.500V6"/></svg></span></div>
+  <p class="stat-value">52%<span class="delta flat"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg><span class="sr-only"></span>No change</span></p><p class="stat-foot">52% for November sign-ups</p>
+</section>
+<section class="card stat s3 ">
+  <div class="stat-top"><div><h2>Paying drivers</h2><p class="when">Now</p></div><span class="holder"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/></svg></span></div>
+  <p class="stat-value">451<span class="delta down"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M5.500 12.500 12 19l6.500-6.500"/></svg><span class="sr-only">Down </span>12%</span></p><p class="stat-foot">512 a month ago<br>$1,799.49 estimated MRR</p>
+</section>
+<section class="card stat s3 ">
+  <div class="stat-top"><div><h2>Payers kept</h2><p class="when">Paying 30 days ago</p></div><span class="holder"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></span></div>
+  <p class="stat-value">79%<span class="delta down"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M5.500 12.500 12 19l6.500-6.500"/></svg><span class="sr-only">Down </span>6 points</span></p><p class="stat-foot">404 of 512 haven&rsquo;t canceled<br>85% in the 30 days before</p>
+</section>
+<section class="card s6">
+  <div class="card-head"><div class="card-title"><span class="holder"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg></span><div><h2>Sign-ups</h2><p>Accounts created, and how many logged a shift in their first week</p></div></div></div>
+  <div class="chart ">
+  <div class="readouts" aria-hidden="true">
+    <div class="ro" data-text="Week of Oct 26: Sign-ups 119, First shift within 7 days 78, Share 66%"><b>Week of Oct 26</b><span><i class="dot c-base"></i>Sign-ups <em>119</em></span><span><i class="dot c-strong"></i>First shift within 7 days <em>78</em></span><span>Share <em>66%</em></span></div>
+    <div class="ro" data-text="Week of Nov 2: Sign-ups 128, First shift within 7 days 84, Share 66%"><b>Week of Nov 2</b><span><i class="dot c-base"></i>Sign-ups <em>128</em></span><span><i class="dot c-strong"></i>First shift within 7 days <em>84</em></span><span>Share <em>66%</em></span></div>
+    <div class="ro" data-text="Week of Nov 9: Sign-ups 136, First shift within 7 days 90, Share 66%"><b>Week of Nov 9</b><span><i class="dot c-base"></i>Sign-ups <em>136</em></span><span><i class="dot c-strong"></i>First shift within 7 days <em>90</em></span><span>Share <em>66%</em></span></div>
+    <div class="ro" data-text="Week of Nov 16: Sign-ups 149, First shift within 7 days 100, Share 67%"><b>Week of Nov 16</b><span><i class="dot c-base"></i>Sign-ups <em>149</em></span><span><i class="dot c-strong"></i>First shift within 7 days <em>100</em></span><span>Share <em>67%</em></span></div>
+    <div class="ro" data-text="Week of Nov 23: Sign-ups 155, First shift within 7 days 103, Share 66%"><b>Week of Nov 23</b><span><i class="dot c-base"></i>Sign-ups <em>155</em></span><span><i class="dot c-strong"></i>First shift within 7 days <em>103</em></span><span>Share <em>66%</em></span></div>
+    <div class="ro" data-text="Week of Nov 30: Sign-ups 198, First shift within 7 days 133, Share 67%"><b>Week of Nov 30</b><span><i class="dot c-base"></i>Sign-ups <em>198</em></span><span><i class="dot c-strong"></i>First shift within 7 days <em>133</em></span><span>Share <em>67%</em></span></div>
+    <div class="ro" data-text="Week of Dec 7: Sign-ups 207, First shift within 7 days 139, Share 67%"><b>Week of Dec 7</b><span><i class="dot c-base"></i>Sign-ups <em>207</em></span><span><i class="dot c-strong"></i>First shift within 7 days <em>139</em></span><span>Share <em>67%</em></span></div>
+    <div class="ro" data-text="Week of Dec 14: Sign-ups 181, First shift within 7 days 119, Share 66%"><b>Week of Dec 14</b><span><i class="dot c-base"></i>Sign-ups <em>181</em></span><span><i class="dot c-strong"></i>First shift within 7 days <em>119</em></span><span>Share <em>66%</em></span></div>
+    <div class="ro" data-text="Week of Dec 21: Sign-ups 160, First shift within 7 days 103, Share 64%"><b>Week of Dec 21</b><span><i class="dot c-base"></i>Sign-ups <em>160</em></span><span><i class="dot c-strong"></i>First shift within 7 days <em>103</em></span><span>Share <em>64%</em></span></div>
+    <div class="ro" data-text="Week of Dec 28: Sign-ups 149, First shift within 7 days 95, Share 64%"><b>Week of Dec 28</b><span><i class="dot c-base"></i>Sign-ups <em>149</em></span><span><i class="dot c-strong"></i>First shift within 7 days <em>95</em></span><span>Share <em>64%</em></span></div>
+    <div class="ro sel" data-text="Week of Jan 4: Sign-ups 138, First shift within 7 days 88, Share 64%"><b>Week of Jan 4</b><span><i class="dot c-base"></i>Sign-ups <em>138</em></span><span><i class="dot c-strong"></i>First shift within 7 days <em>88</em></span><span>Share <em>64%</em></span></div>
+    <div class="ro" data-text="Week of Jan 11 (so far): Sign-ups 133, First shift within 7 days Too early, Share Too early"><b>Week of Jan 11 (so far)</b><span><i class="dot c-base"></i>Sign-ups <em>133</em></span><span><i class="dot c-strong"></i>First shift within 7 days <em>Too early</em></span><span>Share <em>Too early</em></span></div>
+  </div>
+  <div class="plot dense dates" tabindex="0" role="slider" aria-label="Sign-ups per week in a bad month. Use the arrow keys to move between periods" aria-valuemin="1" aria-valuemax="12" aria-valuenow="11" aria-valuetext="Week of Jan 4: Sign-ups 138, First shift within 7 days 88, Share 64%"><div class="gl zero" style="--y:0"><span>0</span></div><div class="gl" style="--y:20"><span>50</span></div><div class="gl" style="--y:40"><span>100</span></div><div class="gl" style="--y:60"><span>150</span></div><div class="gl" style="--y:80"><span>200</span></div><div class="gl" style="--y:100"><span>250</span></div>
+  <div class="cols">
+    <div class="col"><i class="base" style="--b:0;--t:47.6"></i><i class="in" style="--b:0;--t:31.2"></i><span class="x">Oct 26</span></div>
+    <div class="col"><i class="base" style="--b:0;--t:51.2"></i><i class="in" style="--b:0;--t:33.6"></i><span class="x">Nov 2</span></div>
+    <div class="col"><i class="base" style="--b:0;--t:54.4"></i><i class="in" style="--b:0;--t:36"></i><span class="x">Nov 9</span></div>
+    <div class="col"><i class="base" style="--b:0;--t:59.6"></i><i class="in" style="--b:0;--t:40"></i><span class="x">Nov 16</span></div>
+    <div class="col"><i class="base" style="--b:0;--t:62"></i><i class="in" style="--b:0;--t:41.2"></i><span class="x">Nov 23</span></div>
+    <div class="col"><i class="base" style="--b:0;--t:79.2"></i><i class="in" style="--b:0;--t:53.2"></i><span class="x">Nov 30</span></div>
+    <div class="col"><i class="base" style="--b:0;--t:82.8"></i><i class="in" style="--b:0;--t:55.6"></i><span class="x">Dec 7</span></div>
+    <div class="col"><i class="base" style="--b:0;--t:72.4"></i><i class="in" style="--b:0;--t:47.6"></i><span class="x">Dec 14</span></div>
+    <div class="col"><i class="base" style="--b:0;--t:64"></i><i class="in" style="--b:0;--t:41.2"></i><span class="x">Dec 21</span></div>
+    <div class="col"><i class="base" style="--b:0;--t:59.6"></i><i class="in" style="--b:0;--t:38"></i><span class="x">Dec 28</span></div>
+    <div class="col sel"><i class="base" style="--b:0;--t:55.2"></i><i class="in" style="--b:0;--t:35.2"></i><span class="x">Jan 4</span></div>
+    <div class="col partial"><i class="base" style="--b:0;--t:53.2"></i><span class="x">Jan 11</span></div>
+  </div></div>
+  <ul class="key"><li><i class="dot c-base"></i>Sign-ups</li><li><i class="dot c-strong"></i>First shift within 7 days</li><li><i class="dot hatch base"></i>Still in progress</li></ul>
+</div><details class="data"><summary>View as table</summary><div class="scroll"><table>
+  <thead><tr><th scope="col">Period</th><th scope="col">Sign-ups</th><th scope="col">First shift within 7 days</th><th scope="col">Share</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Week of Oct 26</th><td>119</td><td>78</td><td>66%</td></tr>
+    <tr><th scope="row">Week of Nov 2</th><td>128</td><td>84</td><td>66%</td></tr>
+    <tr><th scope="row">Week of Nov 9</th><td>136</td><td>90</td><td>66%</td></tr>
+    <tr><th scope="row">Week of Nov 16</th><td>149</td><td>100</td><td>67%</td></tr>
+    <tr><th scope="row">Week of Nov 23</th><td>155</td><td>103</td><td>66%</td></tr>
+    <tr><th scope="row">Week of Nov 30</th><td>198</td><td>133</td><td>67%</td></tr>
+    <tr><th scope="row">Week of Dec 7</th><td>207</td><td>139</td><td>67%</td></tr>
+    <tr><th scope="row">Week of Dec 14</th><td>181</td><td>119</td><td>66%</td></tr>
+    <tr><th scope="row">Week of Dec 21</th><td>160</td><td>103</td><td>64%</td></tr>
+    <tr><th scope="row">Week of Dec 28</th><td>149</td><td>95</td><td>64%</td></tr>
+    <tr><th scope="row">Week of Jan 4</th><td>138</td><td>88</td><td>64%</td></tr>
+    <tr><th scope="row">Week of Jan 11 (so far)</th><td>133</td><td>Too early</td><td>Too early</td></tr>
+  </tbody>
+</table></div></details>
+</section>
+<section class="card s6">
+  <div class="card-head"><div class="card-title"><span class="holder"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/></svg></span><div><h2>Subscribers gained and lost</h2><p>By month</p></div></div></div>
+  <div class="chart ">
+  <div class="readouts" aria-hidden="true">
+    <div class="ro" data-text="Aug 2026: Subscribed 58, Canceled 4, Net +54"><b>Aug 2026</b><span><i class="dot c1"></i>Subscribed <em>58</em></span><span><i class="dot c-loss"></i>Canceled <em>4</em></span><span>Net <em>+54</em></span></div>
+    <div class="ro" data-text="Sep 2026: Subscribed 101, Canceled 13, Net +88"><b>Sep 2026</b><span><i class="dot c1"></i>Subscribed <em>101</em></span><span><i class="dot c-loss"></i>Canceled <em>13</em></span><span>Net <em>+88</em></span></div>
+    <div class="ro" data-text="Oct 2026: Subscribed 146, Canceled 28, Net +118"><b>Oct 2026</b><span><i class="dot c1"></i>Subscribed <em>146</em></span><span><i class="dot c-loss"></i>Canceled <em>28</em></span><span>Net <em>+118</em></span></div>
+    <div class="ro" data-text="Nov 2026: Subscribed 206, Canceled 42, Net +164"><b>Nov 2026</b><span><i class="dot c1"></i>Subscribed <em>206</em></span><span><i class="dot c-loss"></i>Canceled <em>42</em></span><span>Net <em>+164</em></span></div>
+    <div class="ro sel" data-text="Dec 2026: Subscribed 139, Canceled 61, Net +78"><b>Dec 2026</b><span><i class="dot c1"></i>Subscribed <em>139</em></span><span><i class="dot c-loss"></i>Canceled <em>61</em></span><span>Net <em>+78</em></span></div>
+    <div class="ro" data-text="Jan 2027 (so far): Subscribed 38, Canceled 87, Net -49"><b>Jan 2027 (so far)</b><span><i class="dot c1"></i>Subscribed <em>38</em></span><span><i class="dot c-loss"></i>Canceled <em>87</em></span><span>Net <em>-49</em></span></div>
+  </div>
+  <div class="plot" tabindex="0" role="slider" aria-label="Subscribers gained and lost in a bad month. Use the arrow keys to move between periods" aria-valuemin="1" aria-valuemax="6" aria-valuenow="5" aria-valuetext="Dec 2026: Subscribed 139, Canceled 61, Net +78"><div class="gl" style="--y:0"><span>100</span></div><div class="gl" style="--y:14.29"><span>50</span></div><div class="gl zero" style="--y:28.57"><span>0</span></div><div class="gl" style="--y:42.86"><span>50</span></div><div class="gl" style="--y:57.14"><span>100</span></div><div class="gl" style="--y:71.43"><span>150</span></div><div class="gl" style="--y:85.71"><span>200</span></div><div class="gl" style="--y:100"><span>250</span></div>
+  <div class="cols">
+    <div class="col"><i class="strong1" style="--b:28.57;--t:16.57"></i><i class="loss" style="--b:27.43;--t:1.143"></i><span class="x">Aug</span></div>
+    <div class="col"><i class="strong1" style="--b:28.57;--t:28.86"></i><i class="loss" style="--b:24.86;--t:3.714"></i><span class="x">Sep</span></div>
+    <div class="col"><i class="strong1" style="--b:28.57;--t:41.71"></i><i class="loss" style="--b:20.57;--t:8"></i><span class="x">Oct</span></div>
+    <div class="col"><i class="strong1" style="--b:28.57;--t:58.86"></i><i class="loss" style="--b:16.57;--t:12"></i><span class="x">Nov</span></div>
+    <div class="col sel"><i class="strong1" style="--b:28.57;--t:39.71"></i><i class="loss" style="--b:11.14;--t:17.43"></i><span class="x">Dec</span></div>
+    <div class="col partial"><i class="strong1" style="--b:28.57;--t:10.86"></i><i class="loss" style="--b:3.714;--t:24.86"></i><span class="x">Jan</span></div>
+  </div></div>
+  <ul class="key"><li><i class="dot c1"></i>Subscribed</li><li><i class="dot c-loss"></i>Canceled</li><li><i class="dot hatch c1"></i>Month in progress</li></ul>
+</div><details class="data"><summary>View as table</summary><div class="scroll"><table>
+  <thead><tr><th scope="col">Period</th><th scope="col">Subscribed</th><th scope="col">Canceled</th><th scope="col">Net</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Aug 2026</th><td>58</td><td>4</td><td>+54</td></tr>
+    <tr><th scope="row">Sep 2026</th><td>101</td><td>13</td><td>+88</td></tr>
+    <tr><th scope="row">Oct 2026</th><td>146</td><td>28</td><td>+118</td></tr>
+    <tr><th scope="row">Nov 2026</th><td>206</td><td>42</td><td>+164</td></tr>
+    <tr><th scope="row">Dec 2026</th><td>139</td><td>61</td><td>+78</td></tr>
+    <tr><th scope="row">Jan 2027 (so far)</th><td>38</td><td>87</td><td>-49</td></tr>
+  </tbody>
+</table></div></details>
+</section>
+</div></section>
+<section class="state" id="little-data"><h2>Little or no data</h2><p>As of June 10, 2026, nine days after launch, with 6 accounts and no payers.</p>
+<div class="grid">
+<section class="card stat s3 lead">
+  <div class="stat-top"><div><h2>New accounts</h2><p class="when">Last 30 days</p></div><span class="holder"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.4a6.5 6.5 0 0 1 3.5 5.6"/></svg></span></div>
+  <p class="stat-value">6<span class="delta flat">No earlier data</span></p><p class="stat-foot">First account on June 1</p>
+</section>
+<section class="card stat s3 ">
+  <div class="stat-top"><div><h2>Week 4 retention</h2><p class="when">June sign-ups</p></div><span class="holder"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="5" width="17" height="15.500" rx="2.500"/><path d="M3.500 10h17M8 2.500V6M16 2.500V6"/></svg></span></div>
+  <p class="stat-value"><span class="none">Too early</span></p><p class="stat-foot">First result on July 6</p>
+</section>
+<section class="card stat s3 ">
+  <div class="stat-top"><div><h2>Paying drivers</h2><p class="when">Now</p></div><span class="holder"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/></svg></span></div>
+  <p class="stat-value">0</p><p class="stat-foot">6 drivers are in their free month</p>
+</section>
+<section class="card stat s3 ">
+  <div class="stat-top"><div><h2>Payers kept</h2><p class="when">Paying 30 days ago</p></div><span class="holder"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></span></div>
+  <p class="stat-value"><span class="none">No data yet</span></p><p class="stat-foot">Nobody has subscribed yet</p>
+</section>
+<section class="card s4">
+  <div class="card-head"><div class="card-title"><span class="holder"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg></span><div><h2>Sign-ups</h2><p>Accounts created</p></div></div></div>
+  <div class="chart ">
+  <div class="readouts" aria-hidden="true">
+    <div class="ro" data-text="Week of Jun 1: Sign-ups 4, First shift within 7 days Too early, Share Too early"><b>Week of Jun 1</b><span><i class="dot c-base"></i>Sign-ups <em>4</em></span><span><i class="dot c-strong"></i>First shift within 7 days <em>Too early</em></span><span>Share <em>Too early</em></span></div>
+    <div class="ro sel" data-text="Week of Jun 8 (so far): Sign-ups 2, First shift within 7 days Too early, Share Too early"><b>Week of Jun 8 (so far)</b><span><i class="dot c-base"></i>Sign-ups <em>2</em></span><span><i class="dot c-strong"></i>First shift within 7 days <em>Too early</em></span><span>Share <em>Too early</em></span></div>
+  </div>
+  <div class="plot dates" tabindex="0" role="slider" aria-label="Sign-ups per week for a new app. Use the arrow keys to move between periods" aria-valuemin="1" aria-valuemax="2" aria-valuenow="2" aria-valuetext="Week of Jun 8 (so far): Sign-ups 2, First shift within 7 days Too early, Share Too early"><div class="gl zero" style="--y:0"><span>0</span></div><div class="gl" style="--y:33.33"><span>2</span></div><div class="gl" style="--y:66.67"><span>4</span></div><div class="gl" style="--y:100"><span>6</span></div>
+  <div class="cols">
+    <div class="col"><i class="base" style="--b:0;--t:66.67"></i><i class="pending"></i><span class="x">Jun 1</span></div>
+    <div class="col partial sel"><i class="base" style="--b:0;--t:33.33"></i><span class="x">Jun 8</span></div>
+  </div></div>
+  <ul class="key"><li><i class="dot c-base"></i>Sign-ups</li><li><i class="dot pend"></i>First shift: too early to count</li><li><i class="dot hatch base"></i>Still in progress</li></ul>
+</div><details class="data"><summary>View as table</summary><div class="scroll"><table>
+  <thead><tr><th scope="col">Period</th><th scope="col">Sign-ups</th><th scope="col">First shift within 7 days</th><th scope="col">Share</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Week of Jun 1</th><td>4</td><td>Too early</td><td>Too early</td></tr>
+    <tr><th scope="row">Week of Jun 8 (so far)</th><td>2</td><td>Too early</td><td>Too early</td></tr>
+  </tbody>
+</table></div></details>
+</section>
+<section class="card s4">
+  <div class="card-head"><div class="card-title"><span class="holder"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.500"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r=".6"/></svg></span><div><h2>Trial to paid</h2></div></div></div>
+  <div class="gauge"><svg viewBox="6 6 288 146" aria-hidden="true"><path d="M54.0 148.7L8.0 148.1A142 142 0 0 1 8.9 134.0L54.6 139.2A96 96 0 0 0 54.0 148.7Z"/><path d="M54.9 136.7L9.4 130.4A142 142 0 0 1 12.0 116.5L56.7 127.3A96 96 0 0 0 54.9 136.7Z"/><path d="M57.3 124.9L12.9 112.9A142 142 0 0 1 17.3 99.5L60.3 115.8A96 96 0 0 0 57.3 124.9Z"/><path d="M61.2 113.5L18.7 96.0A142 142 0 0 1 24.7 83.2L65.3 104.9A96 96 0 0 0 61.2 113.5Z"/><path d="M66.5 102.7L26.5 80.0A142 142 0 0 1 34.0 68.0L71.6 94.6A96 96 0 0 0 66.5 102.7Z"/><path d="M73.1 92.6L36.2 65.0A142 142 0 0 1 45.2 54.2L79.2 85.2A96 96 0 0 0 73.1 92.6Z"/><path d="M80.9 83.4L47.8 51.4A142 142 0 0 1 58.1 41.8L87.8 76.8A96 96 0 0 0 80.9 83.4Z"/><path d="M89.8 75.2L60.9 39.4A142 142 0 0 1 72.3 31.1L97.5 69.6A96 96 0 0 0 89.8 75.2Z"/><path d="M99.6 68.3L75.5 29.1A142 142 0 0 1 87.9 22.3L108.0 63.7A96 96 0 0 0 99.6 68.3Z"/><path d="M110.3 62.6L91.2 20.7A142 142 0 0 1 104.4 15.5L119.1 59.1A96 96 0 0 0 110.3 62.6Z"/><path d="M121.5 58.3L107.9 14.4A142 142 0 0 1 121.6 10.9L130.8 55.9A96 96 0 0 0 121.5 58.3Z"/><path d="M133.2 55.5L125.2 10.2A142 142 0 0 1 139.2 8.4L142.7 54.3A96 96 0 0 0 133.2 55.5Z"/><path d="M145.2 54.1L142.9 8.2A142 142 0 0 1 157.1 8.2L154.8 54.1A96 96 0 0 0 145.2 54.1Z"/><path d="M157.3 54.3L160.8 8.4A142 142 0 0 1 174.8 10.2L166.8 55.5A96 96 0 0 0 157.3 54.3Z"/><path d="M169.2 55.9L178.4 10.9A142 142 0 0 1 192.1 14.4L178.5 58.3A96 96 0 0 0 169.2 55.9Z"/><path d="M180.9 59.1L195.6 15.5A142 142 0 0 1 208.8 20.7L189.7 62.6A96 96 0 0 0 180.9 59.1Z"/><path d="M192.0 63.7L212.1 22.3A142 142 0 0 1 224.5 29.1L200.4 68.3A96 96 0 0 0 192.0 63.7Z"/><path d="M202.5 69.6L227.7 31.1A142 142 0 0 1 239.1 39.4L210.2 75.2A96 96 0 0 0 202.5 69.6Z"/><path d="M212.2 76.8L241.9 41.8A142 142 0 0 1 252.2 51.4L219.1 83.4A96 96 0 0 0 212.2 76.8Z"/><path d="M220.8 85.2L254.8 54.2A142 142 0 0 1 263.8 65.0L226.9 92.6A96 96 0 0 0 220.8 85.2Z"/><path d="M228.4 94.6L266.0 68.0A142 142 0 0 1 273.5 80.0L233.5 102.7A96 96 0 0 0 228.4 94.6Z"/><path d="M234.7 104.9L275.3 83.2A142 142 0 0 1 281.3 96.0L238.8 113.5A96 96 0 0 0 234.7 104.9Z"/><path d="M239.7 115.8L282.7 99.5A142 142 0 0 1 287.1 112.9L242.7 124.9A96 96 0 0 0 239.7 115.8Z"/><path d="M243.3 127.3L288.0 116.5A142 142 0 0 1 290.6 130.4L245.1 136.7A96 96 0 0 0 243.3 127.3Z"/><path d="M245.4 139.2L291.1 134.0A142 142 0 0 1 292.0 148.1L246.0 148.7A96 96 0 0 0 245.4 139.2Z"/></svg><p class="gauge-label"><strong class="none">No data yet</strong>first trial ends July 1</p></div>
+</section>
+<section class="card s4">
+  <div class="card-head"><div class="card-title"><span class="holder"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/></svg></span><div><h2>Subscribers gained and lost</h2><p>By month</p></div></div></div>
+  <div class="empty"><strong>No subscribers yet</strong><p>Monthly bars appear here after the first driver subscribes.</p></div>
+</section>
+<section class="card s8">
+  <div class="card-head"><div class="card-title"><span class="holder"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="5" width="17" height="15.500" rx="2.500"/><path d="M3.500 10h17M8 2.500V6M16 2.500V6"/></svg></span><div><h2>Retention by sign-up month</h2><p>Last 12 months (UTC)</p></div></div></div>
+  <table class="heat"><thead><tr><th scope="col">Signed up</th><th scope="col">Week 1</th><th scope="col">Week 4</th><th scope="col">Week 8</th></tr></thead><tbody>
+<tr><th scope="row">Jun 2026<small>6 accounts</small></th><td class="early">Too early</td><td class="early">Too early</td><td class="early">Too early</td></tr>
+</tbody></table>
+</section>
+<section class="card s4">
+  <div class="card-head"><div class="card-title"><span class="holder"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M15 9c0-1.2-1.3-2-3-2s-3 .8-3 2.2c0 3.200 6 1.700 6 5 0 1.500-1.300 2.300-3 2.300s-3-.8-3-2M12 5.500V7m0 9.500V18"/></svg></span><div><h2>Earnings by currency</h2><p>All time</p></div></div></div>
+  <div class="empty"><strong>No shifts logged yet</strong><p>Totals appear once 2 drivers share a currency.</p></div>
+</section>
+<section class="card s12">
+  <div class="card-head"><div class="card-title"><span class="holder"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 20a6.500 6.500 0 0 1 13 0M17 8l4.500 4.500M21.500 8 17 12.500"/></svg></span><div><h2>Deleted accounts</h2><p>No daily snapshot yet</p></div></div></div>
+  <dl class="facts"><div><dt>Accounts ever created<small>Counting hasn&rsquo;t started</small></dt><dd><span class="quiet">No data yet</span></dd></div><div><dt>Accounts deleted<small>Counting hasn&rsquo;t started</small></dt><dd><span class="quiet">No data yet</span></dd></div></dl>
+</section>
+</div></section>
+<section class="state" id="failed"><h2>Failed to load</h2><p>The daily snapshot is late and one source fails, but the rest still work. Try again loads the card.</p>
+<div class="grid">
+<div class="notice s12"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.800 20h18.400zM12 10v4.500M12 17.200h.01"/></svg><p><strong>Last daily snapshot: December 15, 2026 (UTC), 3 days late</strong>Comparisons and monthly charts may be out of date.</p></div>
+<section class="card stat s3 lead">
+  <div class="stat-top"><div><h2>New accounts</h2><p class="when">Last 30 days</p></div><span class="holder"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.4a6.5 6.5 0 0 1 3.5 5.6"/></svg></span></div>
+  <p class="stat-value">794<span class="delta up"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5.500 11.500 12 5l6.500 6.500"/></svg><span class="sr-only">Up </span>46%</span></p><p class="stat-foot">543 in the 30 days before</p>
+</section>
+<section class="card stat s3 ">
+  <div class="stat-top"><div><h2>Week 4 retention</h2><p class="when">November sign-ups</p></div><span class="holder"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="5" width="17" height="15.500" rx="2.500"/><path d="M3.500 10h17M8 2.500V6M16 2.500V6"/></svg></span></div>
+  <p class="stat-value">52%<span class="delta up"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5.500 11.500 12 5l6.500 6.500"/></svg><span class="sr-only">Up </span>3 points</span></p><p class="stat-foot">49% for October sign-ups</p>
+</section>
+<section class="card stat s6" data-state="failed"><div class="card-head"><h2 tabindex="-1">Paying drivers</h2></div><div class="failed" role="alert"><span class="holder bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.800 20h18.400zM12 10v4.500M12 17.200h.01"/></svg></span><strong>Couldn&rsquo;t load paying drivers</strong><p>The other cards still work.</p><button type="button" class="retry" aria-label="Try again to load paying drivers">Try again</button></div><p class="sr-only" role="status"></p><div class="sk chart-sk"></div><div class="ready"><p class="stat-value">512<span class="delta up"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5.500 11.500 12 5l6.500 6.500"/></svg><span class="sr-only">Up </span>31%</span></p><p class="stat-foot">391 a month ago</p></div></section>
+<section class="card s12" data-state="failed"><div class="card-head"><h2 tabindex="-1">Subscribers gained and lost</h2></div><div class="failed" role="alert"><span class="holder bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.800 20h18.400zM12 10v4.500M12 17.200h.01"/></svg></span><strong>Couldn&rsquo;t load subscriber history</strong><p>The other cards still work.</p><button type="button" class="retry" aria-label="Try again to load subscriber history">Try again</button></div><p class="sr-only" role="status"></p><div class="sk chart-sk"></div><div class="ready"><div class="chart ">
+  <div class="readouts" aria-hidden="true">
+    <div class="ro" data-text="Jun 2026: Subscribed 0, Canceled 0, Net 0"><b>Jun 2026</b><span><i class="dot c1"></i>Subscribed <em>0</em></span><span><i class="dot c-loss"></i>Canceled <em>0</em></span><span>Net <em>0</em></span></div>
+    <div class="ro" data-text="Jul 2026: Subscribed 22, Canceled 0, Net +22"><b>Jul 2026</b><span><i class="dot c1"></i>Subscribed <em>22</em></span><span><i class="dot c-loss"></i>Canceled <em>0</em></span><span>Net <em>+22</em></span></div>
+    <div class="ro" data-text="Aug 2026: Subscribed 58, Canceled 4, Net +54"><b>Aug 2026</b><span><i class="dot c1"></i>Subscribed <em>58</em></span><span><i class="dot c-loss"></i>Canceled <em>4</em></span><span>Net <em>+54</em></span></div>
+    <div class="ro" data-text="Sep 2026: Subscribed 101, Canceled 13, Net +88"><b>Sep 2026</b><span><i class="dot c1"></i>Subscribed <em>101</em></span><span><i class="dot c-loss"></i>Canceled <em>13</em></span><span>Net <em>+88</em></span></div>
+    <div class="ro" data-text="Oct 2026: Subscribed 146, Canceled 28, Net +118"><b>Oct 2026</b><span><i class="dot c1"></i>Subscribed <em>146</em></span><span><i class="dot c-loss"></i>Canceled <em>28</em></span><span>Net <em>+118</em></span></div>
+    <div class="ro sel" data-text="Nov 2026: Subscribed 206, Canceled 42, Net +164"><b>Nov 2026</b><span><i class="dot c1"></i>Subscribed <em>206</em></span><span><i class="dot c-loss"></i>Canceled <em>42</em></span><span>Net <em>+164</em></span></div>
+    <div class="ro" data-text="Dec 2026 (so far): Subscribed 130, Canceled 40, Net +90"><b>Dec 2026 (so far)</b><span><i class="dot c1"></i>Subscribed <em>130</em></span><span><i class="dot c-loss"></i>Canceled <em>40</em></span><span>Net <em>+90</em></span></div>
+  </div>
+  <div class="plot" tabindex="0" role="slider" aria-label="Subscribers gained and lost by month. Use the arrow keys to move between periods" aria-valuemin="1" aria-valuemax="7" aria-valuenow="6" aria-valuetext="Nov 2026: Subscribed 206, Canceled 42, Net +164"><div class="gl" style="--y:0"><span>50</span></div><div class="gl zero" style="--y:16.67"><span>0</span></div><div class="gl" style="--y:33.33"><span>50</span></div><div class="gl" style="--y:50"><span>100</span></div><div class="gl" style="--y:66.67"><span>150</span></div><div class="gl" style="--y:83.33"><span>200</span></div><div class="gl" style="--y:100"><span>250</span></div>
+  <div class="cols">
+    <div class="col"><span class="x">Jun</span></div>
+    <div class="col"><i class="strong1" style="--b:16.67;--t:7.333"></i><span class="x">Jul</span></div>
+    <div class="col"><i class="strong1" style="--b:16.67;--t:19.33"></i><i class="loss" style="--b:15.33;--t:1.333"></i><span class="x">Aug</span></div>
+    <div class="col"><i class="strong1" style="--b:16.67;--t:33.67"></i><i class="loss" style="--b:12.33;--t:4.333"></i><span class="x">Sep</span></div>
+    <div class="col"><i class="strong1" style="--b:16.67;--t:48.67"></i><i class="loss" style="--b:7.333;--t:9.333"></i><span class="x">Oct</span></div>
+    <div class="col sel"><i class="strong1" style="--b:16.67;--t:68.67"></i><i class="loss" style="--b:2.667;--t:14"></i><span class="x">Nov</span></div>
+    <div class="col partial"><i class="strong1" style="--b:16.67;--t:43.33"></i><i class="loss" style="--b:3.333;--t:13.33"></i><span class="x">Dec</span></div>
+  </div></div>
+  <ul class="key"><li><i class="dot c1"></i>Subscribed</li><li><i class="dot c-loss"></i>Canceled</li><li><i class="dot hatch c1"></i>Month in progress</li></ul>
+</div><details class="data"><summary>View as table</summary><div class="scroll"><table>
+  <thead><tr><th scope="col">Period</th><th scope="col">Subscribed</th><th scope="col">Canceled</th><th scope="col">Net</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Jun 2026</th><td>0</td><td>0</td><td>0</td></tr>
+    <tr><th scope="row">Jul 2026</th><td>22</td><td>0</td><td>+22</td></tr>
+    <tr><th scope="row">Aug 2026</th><td>58</td><td>4</td><td>+54</td></tr>
+    <tr><th scope="row">Sep 2026</th><td>101</td><td>13</td><td>+88</td></tr>
+    <tr><th scope="row">Oct 2026</th><td>146</td><td>28</td><td>+118</td></tr>
+    <tr><th scope="row">Nov 2026</th><td>206</td><td>42</td><td>+164</td></tr>
+    <tr><th scope="row">Dec 2026 (so far)</th><td>130</td><td>40</td><td>+90</td></tr>
+  </tbody>
+</table></div></details></div></section>
+</div></section>
+<section class="state" id="loading"><h2>Loading</h2><p>Card titles appear first, with placeholders the size of the content.</p>
+<div class="grid">
+<section class="card stat s3" aria-busy="true"><div class="card-head"><h2>New accounts</h2></div><div class="sk stat"></div><span class="sr-only">Loading</span></section>
+<section class="card stat s3" aria-busy="true"><div class="card-head"><h2>Week 4 retention</h2></div><div class="sk stat"></div><span class="sr-only">Loading</span></section>
+<section class="card stat s3" aria-busy="true"><div class="card-head"><h2>Paying drivers</h2></div><div class="sk stat"></div><span class="sr-only">Loading</span></section>
+<section class="card stat s3" aria-busy="true"><div class="card-head"><h2>Payers kept</h2></div><div class="sk stat"></div><span class="sr-only">Loading</span></section>
+<section class="card s8" aria-busy="true"><div class="card-head"><h2>Sign-ups</h2></div><div class="sk chart-sk"></div><span class="sr-only">Loading</span></section>
+<section class="card s4" aria-busy="true"><div class="card-head"><h2>Needs attention</h2></div><div class="sk chart-sk"></div><span class="sr-only">Loading</span></section>
+</div></section>
+</main>
+</div>
+<script src="admin.js"></script>
+</body>
+</html>
