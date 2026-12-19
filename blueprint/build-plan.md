@@ -48,7 +48,7 @@
   - [x] 21a. Anonymous daily totals - count sign-ups and account deletions without personal data, plus a daily snapshot of user and subscriber totals
   - [ ] 21b. Subscription history - record every Stripe and Apple change with reason and amount, with a one-time backfill, so churn and past MRR can be measured
     - [x] 21b-1. Record changes - save every Stripe and Apple change as it happens, with amount and end reason, plus anonymous monthly counts that survive account deletion
-    - [ ] 21b-2. Backfill - one-time script, dry run by default, that recovers past changes from Stripe and Apple
+    - [x] 21b-2. Backfill - skipped on 2026-12-18, not built: there were no paying customers before 21b-1, so there is no history to recover
     - [ ] 21b-3. Churn and revenue on `/admin` - churn, recovery from failed payments, drivers who turned off renewal, and past MRR
   - [ ] 21c. AI usage tracking - record outcome, tokens, cost, and duration for each AI call without photos, prompts, or user IDs
   - [ ] 21d. Error tracking - daily error counts by type, including unhandled API and page errors, with personal data kept out
