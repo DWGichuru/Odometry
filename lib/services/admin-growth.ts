@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { parseAdminEmails, realUserWhere } from "@/lib/admin";
 import {
   firstWeekStart,
@@ -15,7 +16,7 @@ export interface GrowthStats {
   weekly: WeeklyCount[];
 }
 
-export async function getGrowthStats(): Promise<GrowthStats> {
+export const getGrowthStats = cache(async (): Promise<GrowthStats> => {
   const now = new Date();
   const realUsers = realUserWhere(parseAdminEmails(process.env.ADMIN_EMAILS));
 
@@ -34,4 +35,4 @@ export async function getGrowthStats(): Promise<GrowthStats> {
     verifiedRate: rate(verifiedUsers, totalUsers),
     weekly: weeklySignUps(recent.map((u) => u.createdAt), now),
   };
-}
+});

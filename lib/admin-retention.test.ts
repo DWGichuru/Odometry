@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { firstCohortStart, retentionByCohort, type DriverHistory } from "./admin-retention";
+import { heatMix, firstCohortStart, retentionByCohort, type DriverHistory } from "./admin-retention";
 
 const now = new Date("2026-12-18T12:00:00Z");
 const DAY = 86_400_000;
@@ -77,5 +77,16 @@ describe("retentionByCohort", () => {
 describe("firstCohortStart", () => {
   it("crosses a year boundary and ignores the day of the month", () => {
     expect(firstCohortStart(new Date("2026-03-31T23:00:00Z")).toISOString()).toBe("2025-04-01T00:00:00.000Z");
+  });
+});
+
+describe("heatMix", () => {
+  it.each([
+    [0, 0],
+    [0.22, 0],
+    [0.62, 46],
+    [1, 80],
+  ])("mixes a rate of %f at %i%%", (retentionRate, mix) => {
+    expect(heatMix(retentionRate)).toBeCloseTo(mix);
   });
 });

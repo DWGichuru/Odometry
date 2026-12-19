@@ -1,8 +1,9 @@
+import { cache } from "react";
 import { parseAdminEmails, realUserWhere } from "@/lib/admin";
 import { summarizeActivation, type ActivationStats } from "@/lib/admin-activation";
 import { prisma } from "@/lib/prisma";
 
-export async function getActivationStats(): Promise<ActivationStats> {
+export const getActivationStats = cache(async (): Promise<ActivationStats> => {
   const realUsers = realUserWhere(parseAdminEmails(process.env.ADMIN_EMAILS));
 
   const [users, shiftGroups] = await Promise.all([
@@ -27,4 +28,4 @@ export async function getActivationStats(): Promise<ActivationStats> {
     }),
     new Date(),
   );
-}
+});

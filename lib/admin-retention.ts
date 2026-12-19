@@ -64,3 +64,11 @@ export function retentionByCohort(drivers: DriverHistory[], now: Date): Retentio
       weeks: RETENTION_WEEKS.map((week) => retentionCell(cohort, week, now)),
     }));
 }
+
+// Above 80% the cell text drops below 4.5:1 contrast.
+const MAX_MIX = 80;
+
+/** How much of the chart color a table cell gets, in percent. */
+export function heatMix(retentionRate: number): number {
+  return Math.min(MAX_MIX, Math.max(0, (retentionRate * 100 - 22) * 1.15));
+}

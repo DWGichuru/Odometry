@@ -1,47 +1,49 @@
+import type { CSSProperties } from "react";
 import { formatRate } from "@/lib/admin-growth";
-import { COHORT_MONTHS, RETENTION_WEEKS, type RetentionCohort } from "@/lib/admin-retention";
+import { heatMix, RETENTION_WEEKS, type RetentionCell, type RetentionCohort } from "@/lib/admin-retention";
 
-interface RetentionTableProps {
-  cohorts: RetentionCohort[];
+const CELL = "rounded-sm px-2.5 py-2 text-center max-[42.5em]:px-1 max-[22em]:px-0.5";
+const SMALL = "block text-xs font-normal max-[22em]:text-[11px]";
+
+function HeatCell({ cell }: { cell: RetentionCell }) {
+  if (cell.rate === null) {
+    return <td className={`${CELL} bg-surface-raised text-[13px] text-muted`}>Too early</td>;
+  }
+  return (
+    <td
+      style={{ "--mix": `${heatMix(cell.rate)}%` } as CSSProperties}
+      className={`${CELL} bg-[color-mix(in_srgb,var(--series-1)_var(--mix),var(--surface))] font-semibold`}
+    >
+      {formatRate(cell.rate)}
+      <small className={SMALL}>
+        {cell.retained} of {cell.eligible}
+      </small>
+    </td>
+  );
 }
 
-export default function RetentionTable({ cohorts }: RetentionTableProps) {
-  if (cohorts.length === 0) {
-    return <p className="text-[13px] text-muted">No sign-ups in the last {COHORT_MONTHS} months.</p>;
-  }
-
+export default function RetentionTable({ cohorts }: { cohorts: RetentionCohort[] }) {
   return (
-    <table className="w-full text-[13px]">
+    <table className="-mx-1 w-[calc(100%+8px)] table-fixed border-separate border-spacing-1 text-sm tabular-nums">
       <thead>
-        <tr className="text-left text-xs text-muted">
-          <th scope="col" className="pb-2 font-medium">Signed up</th>
+        <tr className="text-[13px] text-muted">
+          <th scope="col" className="px-1 pb-1 text-left font-medium">Signed up</th>
           {RETENTION_WEEKS.map((week) => (
-            <th key={week} scope="col" className="pb-2 text-right font-medium">Week {week}</th>
+            <th key={week} scope="col" className="px-1 pb-1 font-medium">Week {week}</th>
           ))}
         </tr>
       </thead>
       <tbody>
         {cohorts.map((cohort) => (
-          <tr key={cohort.month} className="border-t border-border align-top">
-            <th scope="row" className="py-2 text-left font-medium">
+          <tr key={cohort.month}>
+            <th scope="row" className="py-2 pl-1 text-left font-medium">
               {cohort.label}
-              <span className="block text-xs font-normal text-muted">
+              <small className={`${SMALL} text-muted`}>
                 {cohort.signUps} {cohort.signUps === 1 ? "account" : "accounts"}
-              </span>
+              </small>
             </th>
             {cohort.weeks.map((cell) => (
-              <td key={cell.week} className="py-2 text-right tabular-nums">
-                {cell.rate === null ? (
-                  <span className="text-muted">Too early</span>
-                ) : (
-                  <>
-                    <span className="font-semibold">{formatRate(cell.rate)}</span>
-                    <span className="block text-xs text-muted">
-                      {cell.retained} of {cell.eligible}
-                    </span>
-                  </>
-                )}
-              </td>
+              <HeatCell key={cell.week} cell={cell} />
             ))}
           </tr>
         ))}
