@@ -14,18 +14,23 @@ interface AppShellProps {
 
 export default function AppShell({ children, authenticated }: AppShellProps) {
   const pathname = usePathname();
-  const showNav = pathname !== "/" && pathname !== "/privacy" && pathname !== "/admin";
+  const showNav = pathname !== "/" && pathname !== "/privacy";
 
   return (
     <InstallPromptProvider>
       <ServiceWorkerRegistration />
       <ConnectionStatus />
       <main
-        className={`flex-1 pt-[env(safe-area-inset-top,0px)] ${showNav && authenticated ? "pb-[calc(4rem+env(safe-area-inset-bottom,0px))]" : ""}`}
+        className={`flex-1 pt-[env(safe-area-inset-top,0px)] ${showNav && authenticated ? "pb-[calc(4rem+env(safe-area-inset-bottom,0px))] [body:has(.admin)_&]:pb-0" : ""}`}
       >
         {children}
       </main>
-      {showNav && <BottomNav authenticated={authenticated} />}
+      {/* Hidden by the admin frame, not by URL, so a non-admin's 404 looks like any other. */}
+      {showNav && (
+        <div className="[body:has(.admin)_&]:hidden">
+          <BottomNav authenticated={authenticated} />
+        </div>
+      )}
     </InstallPromptProvider>
   );
 }

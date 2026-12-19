@@ -1,5 +1,16 @@
 @import "tailwindcss";
 
+@custom-variant admin-dark {
+  @media (prefers-color-scheme: dark) {
+    .admin:not([data-theme="light"]) & {
+      @slot;
+    }
+  }
+  .admin[data-theme="dark"] & {
+    @slot;
+  }
+}
+
 :root {
   --background: #f8fafc;
   --surface: #ffffff;
@@ -114,6 +125,138 @@
   --accent-gradient: linear-gradient(135deg, #3b82f6, #6366f1);
 }
 
+/* Admin pages reuse the driver token names with their own values, so they stay off :root. */
+.admin {
+  color-scheme: light;
+
+  --background: #eceff3;
+  --surface: #ffffff;
+  --surface-raised: #f3f5f8;
+  --border: #e2e6ec;
+  --border-light: #e9edf2;
+
+  --foreground: #0f172a;
+  --text-secondary: #334155;
+  --muted: #566275;
+
+  --accent: #2563eb;
+  --accent-muted: rgba(37, 99, 235, 0.09);
+  --tag-ink: #1d4fc4;
+
+  --success-text: #15713a;
+  --warning-text: #8f5200;
+  --danger-text: #c02626;
+  --danger-muted: rgba(239, 68, 68, 0.11);
+
+  --series-1: #2563eb;
+  --series-2: #c26f00;
+  --series-3: #0d9488;
+  --bar-base: #5c8cf0;
+  --bar-strong: #16296b;
+  --loss: #d43a3a;
+  --neutral-fill: #7b8798;
+  --gauge-track: #dbe5fb;
+  --band: rgba(15, 23, 42, 0.06);
+  --grid: #dde2e9;
+
+  --card-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 18px rgba(15, 23, 42, 0.04);
+
+  --accent-fill: #2563eb;
+  --accent-ink: #ffffff;
+  --accent-ink-soft: #f0f5ff;
+  --success-muted: rgba(34, 197, 94, 0.14);
+  --warning-muted: rgba(245, 158, 11, 0.16);
+
+  background: var(--background);
+  color: var(--foreground);
+}
+
+/* Covers the status bar padding that AppShell adds above the page. */
+.admin::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--background);
+}
+
+@media (prefers-color-scheme: dark) {
+  .admin:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --background: #0b0e11;
+    --surface: #15181e;
+    --surface-raised: #1e232c;
+    --border: #262c38;
+    --border-light: #232833;
+
+    --foreground: #f1f5f9;
+    --text-secondary: #cbd5e1;
+    --muted: #94a3b8;
+
+    --accent: #6ea3fa;
+    --accent-muted: rgba(59, 130, 246, 0.16);
+    --tag-ink: #9cc0fc;
+
+    --success-text: #5fd48a;
+    --warning-text: #f5b549;
+    --danger-text: #f98080;
+    --danger-muted: rgba(239, 68, 68, 0.16);
+
+    --series-1: #3b82f6;
+    --series-2: #d08008;
+    --series-3: #0f9f8f;
+    --bar-base: #3f6cc0;
+    --bar-strong: #c4dafe;
+    --loss: #ef5f5f;
+    --neutral-fill: #76839a;
+    --gauge-track: #202c45;
+    --band: rgba(241, 245, 249, 0.07);
+    --grid: #2a303c;
+
+    --card-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  }
+}
+
+.admin[data-theme="dark"] {
+  color-scheme: dark;
+
+  --background: #0b0e11;
+  --surface: #15181e;
+  --surface-raised: #1e232c;
+  --border: #262c38;
+  --border-light: #232833;
+
+  --foreground: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --muted: #94a3b8;
+
+  --accent: #6ea3fa;
+  --accent-muted: rgba(59, 130, 246, 0.16);
+  --tag-ink: #9cc0fc;
+
+  --success-text: #5fd48a;
+  --warning-text: #f5b549;
+  --danger-text: #f98080;
+  --danger-muted: rgba(239, 68, 68, 0.16);
+
+  --series-1: #3b82f6;
+  --series-2: #d08008;
+  --series-3: #0f9f8f;
+  --bar-base: #3f6cc0;
+  --bar-strong: #c4dafe;
+  --loss: #ef5f5f;
+  --neutral-fill: #76839a;
+  --gauge-track: #202c45;
+  --band: rgba(241, 245, 249, 0.07);
+  --grid: #2a303c;
+
+  --card-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -147,12 +290,29 @@
   --color-confidence-high-muted: var(--confidence-high-muted);
   --color-confidence-low: var(--confidence-low);
   --color-confidence-low-muted: var(--confidence-low-muted);
+  --color-tag-ink: var(--tag-ink);
+  --color-accent-fill: var(--accent-fill);
+  --color-accent-ink-soft: var(--accent-ink-soft);
+  --color-success-text: var(--success-text);
+  --color-warning-text: var(--warning-text);
+  --color-danger-text: var(--danger-text);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
+  --color-bar-base: var(--bar-base);
+  --color-bar-strong: var(--bar-strong);
+  --color-loss: var(--loss);
+  --color-neutral-fill: var(--neutral-fill);
+  --color-gauge-track: var(--gauge-track);
+  --color-band: var(--band);
+  --color-grid: var(--grid);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
   --radius-xl: 24px;
+  --radius-card: 20px;
   --shadow-sm: var(--card-shadow-sm);
   --shadow-md: var(--card-shadow);
 }

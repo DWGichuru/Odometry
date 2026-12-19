@@ -105,3 +105,11 @@ export async function getAccountHistory(): Promise<AccountHistory> {
   );
   return summarizeHistory(ranges, Number(paying._sum.value));
 }
+
+export async function getLastSnapshot(): Promise<Date | null> {
+  const { _max } = await prisma.dailyMetric.aggregate({
+    where: { metric: "accounts" },
+    _max: { day: true },
+  });
+  return _max.day;
+}

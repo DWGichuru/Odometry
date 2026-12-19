@@ -44,15 +44,20 @@
   - [x] 20b. Engagement and retention - daily/weekly/monthly active drivers, shifts per active driver, dormant drivers, and week 1, 4, and 8 retention by sign-up month
   - [x] 20c. Subscriptions and estimated revenue - active, ending-soon, and expired trials, trial-to-paid conversion, payers by provider, estimated MRR, past due, canceled, and lifetime-free slots used
   - [x] 20d. Feature use and driver totals - entry method and platform mix, multi-app shifts, stuck shift sessions, insight use, plus hours, trips, distance, and earnings by currency
-- [ ] 21. **Business history** - keep the facts the app currently overwrites or deletes, so churn, past revenue, AI cost, and failures can be measured (plan: `blueprint/reference/admin-dashboard/03-data-loss-plan.md`)
+- [x] 21. **Business history** - keep the facts the app currently overwrites or deletes, so churn, past revenue, AI cost, and failures can be measured (plan: `blueprint/reference/admin-dashboard/03-data-loss-plan.md`)
   - [x] 21a. Anonymous daily totals - count sign-ups and account deletions without personal data, plus a daily snapshot of user and subscriber totals
-  - [ ] 21b. Subscription history - record every Stripe and Apple change with reason and amount, with a one-time backfill, so churn and past MRR can be measured
+  - [x] 21b. Subscription history - record every Stripe and Apple change with reason and amount, with a one-time backfill, so churn and past MRR can be measured
     - [x] 21b-1. Record changes - save every Stripe and Apple change as it happens, with amount and end reason, plus anonymous monthly counts that survive account deletion
     - [x] 21b-2. Backfill - skipped on 2026-12-18, not built: there were no paying customers before 21b-1, so there is no history to recover
-    - [ ] 21b-3. Churn and revenue on `/admin` - churn, recovery from failed payments, drivers who turned off renewal, and past MRR
+    - [x] 21b-3. Churn and revenue on `/admin` - moved to 22d on 2026-12-19, not built here, so the figures are designed once: churn, recovery from failed payments, drivers who turned off renewal, and past MRR
   - [x] 21c. AI usage tracking - record outcome, tokens, cost, and duration for each AI call without photos, prompts, or user IDs
   - [x] 21d. Error tracking - daily error counts by type, including unhandled API and page errors, with personal data kept out
 - [ ] 22. **Admin dashboard redesign** - rebuild `/admin` to match the approved mockups: Overview, Drivers, Revenue, and Usage tabs, light and dark themes, a 30-day, 90-day, or all-time period control, and charts with table views, plus designs for falling, empty, loading, and failed states. Shows real data only, so a trend with no recorded history says so (mockups: `prototypes/admin-*.html`; reference images: `blueprint/reference/admin-redesign/`)
+  - [x] 22a. Shell and tabs - design tokens, header, light/dark switch, and four tab pages, with today's sections moved into them unchanged
+  - [ ] 22b. Drivers tab - stat cards with comparisons, the compared-with control, sign-up steps, account standing, retention table, and the shared empty, loading, and failed card states
+  - [ ] 22c. Usage tab - the 30-day, 90-day, or all-time control, the shared chart with its table view, shift totals, entry method, platform, and insight cards, plus the AI use and Errors sections restyled as cards at the bottom
+  - [ ] 22d. Revenue tab - estimated MRR, payers kept, trial to paid, and subscribers gained and lost, plus the figures moved from 21b-3: churn, recovery from failed payments, drivers who turned off renewal, and past MRR
+  - [ ] 22e. Overview tab - top figures, sign-ups chart, needs-attention list, and monthly trends, built from the parts above; delete `prototypes/` when it is done
 - [ ] 23. **Outside data on the admin dashboard** - bring in the revenue and cost figures only vendors hold (plan: `blueprint/reference/admin-dashboard/02-outside-sources-plan.md`)
   - [ ] 23a. Vendor links - a card on `/admin` linking to App Store Connect, Vercel, Resend, Stripe, and OpenAI, saying what to check in each
   - [ ] 23b. Daily metrics job and Stripe revenue - a protected daily job, plus real MRR, net revenue, refunds, fees, and checkout abandonment
