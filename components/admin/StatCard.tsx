@@ -1,4 +1,5 @@
 import AdminIcon, { type AdminIconName } from "@/components/admin/AdminIcon";
+import PeriodTag from "@/components/admin/PeriodTag";
 import type { Change, Comparison } from "@/lib/admin-compare";
 
 const CHANGE_STYLES: Record<Change["direction"], string> = {
@@ -28,6 +29,8 @@ function ChangePill({ change, lead }: { change: Change; lead: boolean }) {
 interface StatCardProps {
   title: string;
   when: string;
+  /** Shows `when` as a period tag, for a figure the period control changes. */
+  tagged?: boolean;
   icon: AdminIconName;
   /** Null shows "No data yet". */
   value: string | null;
@@ -37,7 +40,7 @@ interface StatCardProps {
   className: string;
 }
 
-export default function StatCard({ title, when, icon, value, comparison, lead = false, className }: StatCardProps) {
+export default function StatCard({ title, when, tagged = false, icon, value, comparison, lead = false, className }: StatCardProps) {
   const soft = lead ? "text-accent-ink-soft" : "text-muted";
   const size = lead
     ? "text-[40px] leading-none max-[22em]:text-[30px]"
@@ -52,7 +55,11 @@ export default function StatCard({ title, when, icon, value, comparison, lead = 
       <div className="mb-3 flex justify-between gap-2">
         <div>
           <h2 className={`text-sm leading-[1.3] font-medium ${lead ? soft : "text-text-secondary"}`}>{title}</h2>
-          <p className={`text-[13px] ${soft}`}>{when}</p>
+          {tagged ? (
+            <PeriodTag lead={lead} className="mt-[3px] -ml-0.5">{when}</PeriodTag>
+          ) : (
+            <p className={`text-[13px] ${soft}`}>{when}</p>
+          )}
         </div>
         <span
           className={`grid size-10.5 flex-none place-items-center rounded-full max-[42.5em]:hidden ${

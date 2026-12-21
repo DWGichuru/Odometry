@@ -18,41 +18,45 @@ const ROWS: { label: string; value: (use: AiKindUse) => string }[] = [
   { label: "Cost per request", value: (use) => formatCost(use.costPerRequest) },
 ];
 
+const HEAD = "pb-[11px] pl-4 text-right font-medium first:pl-0 first:text-left";
+const ROW_HEAD = "border-t border-border-light py-[11px] text-left font-medium whitespace-nowrap";
+const CELL = "border-t border-border-light py-[11px] pl-4 text-right";
+
 export default function AiUseTable({ byKind }: { byKind: AiUse["byKind"] }) {
   return (
-    <table className="w-full text-[13px]">
-      <thead>
-        <tr className="text-left text-xs text-muted">
-          <th scope="col" className="pb-2 font-medium">Last 30 days</th>
-          {KINDS.map(({ kind, label }) => (
-            <th key={kind} scope="col" className="pb-2 text-right font-medium">{label}</th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        <tr className="border-t border-border">
-          <th scope="row" className="py-2 text-left font-medium">Requests</th>
-          {KINDS.map(({ kind }) => (
-            <td key={kind} className="py-2 text-right font-semibold tabular-nums">
-              {byKind[kind].requests.toLocaleString("en-US")}
-            </td>
-          ))}
-        </tr>
-        {ROWS.map(({ label, value }) => (
-          <tr key={label} className="border-t border-border">
-            <th scope="row" className="py-2 text-left font-medium">{label}</th>
-            {KINDS.map(({ kind }) =>
-              byKind[kind].requests === 0 ? (
-                <td key={kind} className="py-2 text-right text-muted">-</td>
-              ) : (
-                <td key={kind} className="py-2 text-right font-semibold tabular-nums">
-                  {value(byKind[kind])}
-                </td>
-              ),
-            )}
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm tabular-nums">
+        <thead>
+          <tr className="text-[13px] text-muted">
+            <th scope="col" className={HEAD}>Last 30 days</th>
+            {KINDS.map(({ kind, label }) => (
+              <th key={kind} scope="col" className={HEAD}>{label}</th>
+            ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row" className={ROW_HEAD}>Requests</th>
+            {KINDS.map(({ kind }) => (
+              <td key={kind} className={`${CELL} font-semibold`}>
+                {byKind[kind].requests.toLocaleString("en-US")}
+              </td>
+            ))}
+          </tr>
+          {ROWS.map(({ label, value }) => (
+            <tr key={label}>
+              <th scope="row" className={ROW_HEAD}>{label}</th>
+              {KINDS.map(({ kind }) =>
+                byKind[kind].requests === 0 ? (
+                  <td key={kind} className={`${CELL} text-muted`}>-</td>
+                ) : (
+                  <td key={kind} className={`${CELL} font-semibold`}>{value(byKind[kind])}</td>
+                ),
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

@@ -1,43 +1,40 @@
 import type { CurrencyTotal } from "@/lib/admin-totals";
 import { formatMoney } from "@/lib/currency";
 
-interface CurrencyTableProps {
-  totals: CurrencyTotal[];
-}
+const HEAD = "pb-[11px] pl-4 text-right font-medium first:pl-0 first:text-left";
+const CELL = "border-t border-border-light py-[11px] pl-4 text-right whitespace-nowrap";
 
-export default function CurrencyTable({ totals }: CurrencyTableProps) {
-  if (totals.length === 0) {
-    return <p className="text-[13px] text-muted">No shifts logged yet.</p>;
-  }
-
+export default function CurrencyTable({ totals }: { totals: CurrencyTotal[] }) {
   return (
-    <table className="w-full text-[13px]">
-      <thead>
-        <tr className="text-left text-xs text-muted">
-          <th scope="col" className="pb-2 font-medium">Currency</th>
-          <th scope="col" className="pb-2 text-right font-medium">Drivers</th>
-          <th scope="col" className="pb-2 text-right font-medium">Shifts</th>
-          <th scope="col" className="pb-2 text-right font-medium">Earned</th>
-        </tr>
-      </thead>
-      <tbody>
-        {totals.map((total) => (
-          <tr key={total.currency} className="border-t border-border">
-            <th scope="row" className="py-2 text-left font-medium">{total.currency}</th>
-            <td className="py-2 text-right tabular-nums">{total.drivers.toLocaleString("en-US")}</td>
-            <td className="py-2 text-right tabular-nums">{total.shifts.toLocaleString("en-US")}</td>
-            <td className="py-2 text-right tabular-nums">
-              {total.amountEarned === null ? (
-                <span className="text-muted">Hidden</span>
-              ) : (
-                <span className="font-semibold">
-                  {formatMoney(total.amountEarned, total.currency)}
-                </span>
-              )}
-            </td>
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm tabular-nums">
+        <thead>
+          <tr className="text-[13px] text-muted">
+            <th scope="col" className={HEAD}>Currency</th>
+            <th scope="col" className={HEAD}>Drivers</th>
+            <th scope="col" className={HEAD}>Shifts</th>
+            <th scope="col" className={HEAD}>Earned</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {totals.map((total) => (
+            <tr key={total.currency}>
+              <th scope="row" className="border-t border-border-light py-[11px] text-left font-medium">
+                {total.currency}
+              </th>
+              <td className={CELL}>{total.drivers.toLocaleString("en-US")}</td>
+              <td className={CELL}>{total.shifts.toLocaleString("en-US")}</td>
+              <td className={CELL}>
+                {total.amountEarned === null ? (
+                  <span className="text-muted">Hidden</span>
+                ) : (
+                  <span className="font-semibold">{formatMoney(total.amountEarned, total.currency)}</span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

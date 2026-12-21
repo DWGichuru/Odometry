@@ -4,35 +4,30 @@ function formatDay(day: Date): string {
   return day.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
-export default function ErrorTable({ types }: { types: ErrorType[] }) {
-  if (types.length === 0) {
-    return <p className="text-[13px] text-muted">No errors recorded in the last 30 days.</p>;
-  }
+const HEAD = "pb-[11px] pl-4 text-right font-medium whitespace-nowrap first:pl-0 first:text-left";
+const CELL = "border-t border-border-light py-[11px] pl-4 text-right whitespace-nowrap";
 
+export default function ErrorTable({ types }: { types: ErrorType[] }) {
   return (
-    <table className="w-full text-[13px]">
+    <table className="w-full text-sm tabular-nums">
       <thead>
-        <tr className="text-left text-xs text-muted">
-          <th scope="col" className="pb-2 font-medium">What failed</th>
-          <th scope="col" className="pb-2 pl-3 text-right font-medium">Count</th>
-          <th scope="col" className="pb-2 pl-3 text-right font-medium whitespace-nowrap">Last seen</th>
+        <tr className="text-[13px] text-muted">
+          <th scope="col" className={HEAD}>What failed</th>
+          <th scope="col" className={HEAD}>Count</th>
+          <th scope="col" className={HEAD}>Last seen</th>
         </tr>
       </thead>
       <tbody>
         {types.map(({ context, name, code, count, lastDay, isNew }) => (
-          <tr key={`${context}|${name}|${code}`} className="border-t border-border align-top">
-            <th scope="row" className="py-2 text-left font-medium wrap-anywhere">
+          <tr key={`${context}|${name}|${code}`} className="align-top">
+            <th scope="row" className="border-t border-border-light py-[11px] text-left font-medium wrap-anywhere">
               {context}
-              <span className="block text-xs font-normal text-muted">
-                {code ? `${name}, ${code}` : name}
-              </span>
+              <small className="block text-xs font-normal text-muted">{code ? `${name}, ${code}` : name}</small>
             </th>
-            <td className="py-2 pl-3 text-right font-semibold tabular-nums">
-              {count.toLocaleString("en-US")}
-            </td>
-            <td className="py-2 pl-3 text-right whitespace-nowrap tabular-nums">
+            <td className={`${CELL} font-semibold`}>{count.toLocaleString("en-US")}</td>
+            <td className={CELL}>
               {formatDay(lastDay)}
-              {isNew && <span className="block text-xs font-semibold">New</span>}
+              {isNew && <small className="block text-xs font-semibold">New</small>}
             </td>
           </tr>
         ))}

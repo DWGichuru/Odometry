@@ -1,18 +1,18 @@
+import { cache } from "react";
 import { parseAdminEmails, realUserWhere } from "@/lib/admin";
-import { MONTHLY_DAYS, windowStart } from "@/lib/admin-engagement";
+import { windowStart } from "@/lib/admin-engagement";
 import {
+  countByDriver,
   STUCK_SESSION_HOURS,
-  summarizeFeatureMix,
   summarizeInsightUse,
-  type FeatureMix,
   type InsightUse,
 } from "@/lib/admin-feature-use";
+import { LONGEST_PERIOD_DAYS } from "@/lib/admin-period";
 import { startOfMonthUTC } from "@/lib/insight-limits";
 import { prisma } from "@/lib/prisma";
+import { getUsageShifts } from "@/lib/services/admin-usage";
 
 export interface FeatureUseStats {
-  last30Days: FeatureMix;
-  allTime: FeatureMix;
   sessions: { neverEnded: number; neverSaved: number };
   insights: InsightUse;
 }
@@ -22,7 +22,8 @@ const toDriverCount = (group: { userId: string; _count: number }) => ({
   count: group._count,
 });
 
-export async function getFeatureUseStats(): Promise<FeatureUseStats> {
+/** Cached, so the insight and unfinished-shift cards share one set of queries. */
+export const getFeatureUseStats = cache(async (): Promise<FeatureUseStats> => {
   const now = new Date();
   const user = realUserWhere(parseAdminEmails(process.env.ADMIN_EMAILS));
   const stuckBefore = windowStart(now, STUCK_SESSION_HOURS / 24);
@@ -31,39 +32,40 @@ export async function getFeatureUseStats(): Promise<FeatureUseStats> {
     shifts,
     neverEnded,
     neverSaved,
-    shiftsByDriver,
     insightsByDriver,
     insightsThisMonth,
-    insightsLast30Days,
+    recentInsights,
   ] = await Promise.all([
-    prisma.shift.findMany({
-      where: { user },
-      select: { createdAt: true, entrySource: true, earnings: { select: { platform: true } } },
+    getUsageShifts(),
+    prisma.shiftSession.count({
+      where: { user, status: "OPEN", startedAt: { lt: stuckBefore } },
     }),
-    prisma.shiftSession.count({ where: { user, status: "OPEN", startedAt: { lt: stuckBefore } } }),
     prisma.shiftSession.count({
       where: { user, status: "COMPLETED", endedAt: { lt: stuckBefore } },
     }),
-    prisma.shift.groupBy({ by: ["userId"], where: { user }, _count: true }),
     prisma.insight.groupBy({ by: ["userId"], where: { user }, _count: true }),
     prisma.insight.groupBy({
       by: ["userId"],
       where: { user, createdAt: { gte: startOfMonthUTC(now) } },
       _count: true,
     }),
-    prisma.insight.count({
-      where: { user, createdAt: { gte: windowStart(now, MONTHLY_DAYS) } },
+    prisma.insight.findMany({
+      where: {
+        user,
+        createdAt: { gte: windowStart(now, LONGEST_PERIOD_DAYS) },
+      },
+      select: { createdAt: true },
     }),
   ]);
 
   return {
-    ...summarizeFeatureMix(shifts, now),
     sessions: { neverEnded, neverSaved },
     insights: summarizeInsightUse(
-      shiftsByDriver.map(toDriverCount),
+      countByDriver(shifts),
       insightsByDriver.map(toDriverCount),
       insightsThisMonth.map(toDriverCount),
-      insightsLast30Days,
+      recentInsights.map((insight) => insight.createdAt),
+      now,
     ),
   };
-}
+});

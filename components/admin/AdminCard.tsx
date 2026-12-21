@@ -7,7 +7,7 @@ export const CARD_TITLE = "text-base leading-[1.3] font-semibold tracking-[-0.01
 
 interface AdminCardProps {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   icon: AdminIconName;
   children: ReactNode;
 }
@@ -21,7 +21,7 @@ export default function AdminCard({ title, subtitle, icon, children }: AdminCard
         </span>
         <div className="min-w-0">
           <h2 className={CARD_TITLE}>{title}</h2>
-          <p className="text-[13px] text-muted">{subtitle}</p>
+          {subtitle && <p className="text-[13px] text-muted">{subtitle}</p>}
         </div>
       </div>
       {children}

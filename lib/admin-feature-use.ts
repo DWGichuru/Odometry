@@ -1,5 +1,5 @@
-import { MONTHLY_DAYS, windowStart } from "@/lib/admin-engagement";
 import { rate } from "@/lib/admin-growth";
+import { inPeriod, periodStart, type Period } from "@/lib/admin-period";
 import { MIN_SHIFTS, MONTHLY_CAP } from "@/lib/insight-limits";
 import { EntrySource, Platform } from "@/types/shift";
 
@@ -49,20 +49,12 @@ function summarizeMix(shifts: ShiftMixRow[]): FeatureMix {
   };
 }
 
-export function summarizeFeatureMix(
-  shifts: ShiftMixRow[],
-  now: Date,
-): { last30Days: FeatureMix; allTime: FeatureMix } {
-  const since = windowStart(now, MONTHLY_DAYS);
-  return {
-    last30Days: summarizeMix(shifts.filter((s) => s.createdAt >= since)),
-    allTime: summarizeMix(shifts),
-  };
+export function summarizeFeatureMix(shifts: ShiftMixRow[], now: Date, period: Period): FeatureMix {
+  return summarizeMix(inPeriod(shifts, now, period));
 }
 
 export interface InsightUse {
-  last30Days: number;
-  allTime: number;
+  created: Record<Period, number>;
   /** Drivers with too few shifts can't request insights, so they are left out of both counts. */
   users: { used: number; eligible: number; rate: number | null };
   atMonthlyLimit: number;
@@ -73,19 +65,32 @@ export interface DriverCount {
   count: number;
 }
 
+export function countByDriver(rows: { userId: string }[]): DriverCount[] {
+  const counts = new Map<string, number>();
+  for (const { userId } of rows) counts.set(userId, (counts.get(userId) ?? 0) + 1);
+  return [...counts].map(([userId, count]) => ({ userId, count }));
+}
+
+/** `recentCreatedAt` holds the insights created in the longest timed period. */
 export function summarizeInsightUse(
   shiftsByDriver: DriverCount[],
   insightsByDriver: DriverCount[],
   insightsThisMonth: DriverCount[],
-  last30Days: number,
+  recentCreatedAt: Date[],
+  now: Date,
 ): InsightUse {
+  const createdSince = (period: "30" | "90") =>
+    recentCreatedAt.filter((at) => at >= periodStart(now, period)!).length;
   const insightUsers = new Set(insightsByDriver.map((d) => d.userId));
   const eligible = shiftsByDriver.filter((d) => d.count >= MIN_SHIFTS);
   const used = eligible.filter((d) => insightUsers.has(d.userId)).length;
 
   return {
-    last30Days,
-    allTime: insightsByDriver.reduce((sum, d) => sum + d.count, 0),
+    created: {
+      "30": createdSince("30"),
+      "90": createdSince("90"),
+      all: insightsByDriver.reduce((sum, d) => sum + d.count, 0),
+    },
     users: { used, eligible: eligible.length, rate: rate(used, eligible.length) },
     atMonthlyLimit: insightsThisMonth.filter((d) => d.count >= MONTHLY_CAP).length,
   };

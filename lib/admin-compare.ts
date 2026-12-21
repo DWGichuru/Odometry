@@ -36,7 +36,7 @@ export function percentChange(current: number, previous: number): Change | null 
   };
 }
 
-const NO_EARLIER_DATA: Change = { direction: "none", label: "No earlier data" };
+export const NO_EARLIER_DATA: Change = { direction: "none", label: "No earlier data" };
 
 interface ActivityHistory {
   /** Figures as of the earlier day. */
