@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { axisTicks, countByMonth, donutArcs, formatAxis, MAX_MONTHS } from "./admin-chart";
+import {
+  axisTicks,
+  countByMonth,
+  donutArcs,
+  firstColumnKey,
+  formatAxis,
+  formatAxisUsd,
+  gaugeSegments,
+  MAX_MONTHS,
+  monthColumns,
+  monthKey,
+} from "./admin-chart";
 
 const now = new Date("2026-12-18T12:00:00Z");
 const KEYS = ["ODOMETER", "MANUAL"] as const;
@@ -65,6 +76,46 @@ describe("axisTicks", () => {
     expect(ticks.at(-1)).toBe(top);
     expect(ticks[2] - ticks[1]).toBe(ticks[1]);
   });
+
+  it.each([
+    [0, 0, [0, 1, 2, 3, 4, 5]],
+    [1, -1, [-1, 0, 1]],
+    [206, -40, [-50, 0, 50, 100, 150, 200, 250]],
+    [0, -40, [-40, -30, -20, -10, 0]],
+    [0, -87, [-100, -80, -60, -40, -20, 0]],
+    [150, -50, [-50, 0, 50, 100, 150]],
+  ])("covers %d down to %d with whole steps through zero", (max, min, expected) => {
+    expect(axisTicks(max, min)).toEqual(expected);
+  });
+});
+
+describe("formatAxisUsd", () => {
+  it.each([
+    [0, "$0"],
+    [500, "$500"],
+    [1500, "$1.5K"],
+    [2_000_000, "$2M"],
+  ])("labels %d as %s", (value, label) => {
+    expect(formatAxisUsd(value)).toBe(label);
+  });
+});
+
+describe("monthColumns", () => {
+  it("runs from the first month to now, with only the latest partial", () => {
+    const columns = monthColumns(monthKey(new Date("2026-10-05T00:00:00Z")), now, ["a"]);
+    expect(columns.map((c) => [c.label, c.partial])).toEqual([
+      ["Oct 2026", false],
+      ["Nov 2026", false],
+      ["Dec 2026", true],
+    ]);
+    expect(firstColumnKey(columns, now)).toBe(monthKey(new Date("2026-10-01T00:00:00Z")));
+  });
+
+  it("keeps only the last 12 months", () => {
+    const columns = monthColumns(monthKey(new Date("2024-01-01T00:00:00Z")), now, ["a"]);
+    expect(columns).toHaveLength(MAX_MONTHS);
+    expect(columns[0].label).toBe("Jan 2026");
+  });
 });
 
 describe("formatAxis", () => {
@@ -122,5 +173,27 @@ describe("donutArcs", () => {
 
   it("has no arcs without counts", () => {
     expect(donutArcs([{ key: "a", count: 0 }], 100)).toEqual([]);
+  });
+});
+
+describe("gaugeSegments", () => {
+  const lit = (share: number | null) => gaugeSegments(share).filter((s) => s.on).length;
+
+  it.each([
+    [null, 0],
+    [0, 0],
+    [0.39, 10],
+    [0.5, 13],
+    [1, 25],
+    [1.4, 25],
+  ])("lights segments in proportion to %s", (share, expected) => {
+    expect(lit(share)).toBe(expected);
+  });
+
+  it("runs from the left end of the half-ring to the right", () => {
+    const segments = gaugeSegments(0.39);
+    expect(segments).toHaveLength(25);
+    expect(segments[0].d).toMatch(/^M54\.0 149\.0L8\.0 148\.5A142 142/);
+    expect(segments.at(-1)!.d).toMatch(/A142 142 0 0 1 292\.0 148\.5L246\.0 149\.0/);
   });
 });

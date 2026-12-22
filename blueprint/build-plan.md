@@ -56,7 +56,7 @@
   - [x] 22a. Shell and tabs - design tokens, header, light/dark switch, and four tab pages, with today's sections moved into them unchanged
   - [x] 22b. Drivers tab - stat cards with comparisons, the compared-with control, sign-up steps, account standing, retention table, and the shared empty, loading, and failed card states
   - [x] 22c. Usage tab - the 30-day, 90-day, or all-time control, the shared chart with its table view, shift totals, entry method, platform, and insight cards, plus the AI use and Errors sections restyled as cards at the bottom
-  - [ ] 22d. Revenue tab - estimated MRR, payers kept, trial to paid, and subscribers gained and lost, plus the figures moved from 21b-3: churn, recovery from failed payments, drivers who turned off renewal, and past MRR
+  - [x] 22d. Revenue tab - estimated MRR, payers kept, trial to paid, and subscribers gained and lost, plus the figures moved from 21b-3: churn, recovery from failed payments, drivers who turned off renewal, and past MRR
   - [ ] 22e. Overview tab - top figures, sign-ups chart, needs-attention list, and monthly trends, built from the parts above; delete `prototypes/` when it is done
 - [ ] 23. **Outside data on the admin dashboard** - bring in the revenue and cost figures only vendors hold (plan: `blueprint/reference/admin-dashboard/02-outside-sources-plan.md`)
   - [ ] 23a. Vendor links - a card on `/admin` linking to App Store Connect, Vercel, Resend, Stripe, and OpenAI, saying what to check in each

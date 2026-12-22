@@ -11,7 +11,7 @@ const CHANGE_STYLES: Record<Change["direction"], string> = {
 const CHANGE_ICONS = { up: "arrowUp", down: "arrowDown", flat: "minus", none: null } as const;
 const SPOKEN = { up: "Up ", down: "Down ", flat: "", none: "" };
 
-function ChangePill({ change, lead }: { change: Change; lead: boolean }) {
+export function ChangePill({ change, lead = false }: { change: Change; lead?: boolean }) {
   const icon = CHANGE_ICONS[change.direction];
   return (
     <span
@@ -35,12 +35,14 @@ interface StatCardProps {
   /** Null shows "No data yet". */
   value: string | null;
   comparison: Comparison;
+  /** A second line under the comparison. */
+  note?: string;
   /** The one highlighted card in a row. */
   lead?: boolean;
   className: string;
 }
 
-export default function StatCard({ title, when, tagged = false, icon, value, comparison, lead = false, className }: StatCardProps) {
+export default function StatCard({ title, when, tagged = false, icon, value, comparison, note, lead = false, className }: StatCardProps) {
   const soft = lead ? "text-accent-ink-soft" : "text-muted";
   const size = lead
     ? "text-[40px] leading-none max-[22em]:text-[30px]"
@@ -73,7 +75,10 @@ export default function StatCard({ title, when, tagged = false, icon, value, com
         {value ?? <span className={`text-[22px] tracking-[-0.02em] ${lead ? "" : "text-text-secondary"}`}>No data yet</span>}
         {comparison.change && <ChangePill change={comparison.change} lead={lead} />}
       </p>
-      <p className={`mt-auto pt-2 text-[13px] ${soft}`}>{comparison.detail}</p>
+      <p className={`mt-auto pt-2 text-[13px] ${soft}`}>
+        {comparison.detail}
+        {note && <span className="block">{note}</span>}
+      </p>
     </section>
   );
 }

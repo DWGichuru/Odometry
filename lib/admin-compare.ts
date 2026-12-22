@@ -36,6 +36,14 @@ export function percentChange(current: number, previous: number): Change | null 
   };
 }
 
+/** Compares two rates in whole percentage points, as the page shows them. */
+export function pointChange(current: number, previous: number): Change {
+  const points = Math.round(current * 100) - Math.round(previous * 100);
+  if (points === 0) return { direction: "flat", label: "No change" };
+  const size = Math.abs(points);
+  return { direction: points > 0 ? "up" : "down", label: `${size} ${size === 1 ? "point" : "points"}` };
+}
+
 export const NO_EARLIER_DATA: Change = { direction: "none", label: "No earlier data" };
 
 interface ActivityHistory {

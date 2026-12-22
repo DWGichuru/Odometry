@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareActivity, parseCompare, percentChange } from "./admin-compare";
+import { compareActivity, parseCompare, percentChange, pointChange } from "./admin-compare";
 
 const history = {
   earlier: { daily: 1, weekly: 2, monthly: 4, shiftsPerActive: 2, dormant: 0 },
@@ -82,5 +82,17 @@ describe("compareActivity", () => {
       direction: "flat",
       label: "No change",
     });
+  });
+});
+
+describe("pointChange", () => {
+  it.each([
+    [0.39, 0.36, { direction: "up", label: "3 points" }],
+    [0.85, 0.84, { direction: "up", label: "1 point" }],
+    [0.3, 0.5, { direction: "down", label: "20 points" }],
+    [0.361, 0.359, { direction: "flat", label: "No change" }],
+    [0, 0, { direction: "flat", label: "No change" }],
+  ])("compares %d with %d", (current, previous, expected) => {
+    expect(pointChange(current, previous)).toEqual(expected);
   });
 });

@@ -1,73 +1,94 @@
 import AdminPageHead from "@/components/admin/AdminPageHead";
-import AdminStat from "@/components/admin/AdminStat";
-import { formatRate } from "@/lib/admin-growth";
-import { ENDING_SOON_DAYS } from "@/lib/admin-subscriptions";
+import AccountsBySubscriptionCard, { ACCOUNTS_TITLE } from "@/components/admin/AccountsBySubscriptionCard";
+import CardBoundary from "@/components/admin/CardBoundary";
+import { CardSkeleton } from "@/components/admin/CardStates";
+import ChurnCard, { CHURN_TITLE } from "@/components/admin/ChurnCard";
+import GainedLostCard, { GAINED_LOST_TITLE } from "@/components/admin/GainedLostCard";
+import MrrByMonthCard, { MRR_BY_MONTH_TITLE } from "@/components/admin/MrrByMonthCard";
+import PeriodControl from "@/components/admin/PeriodControl";
+import RevenueStats, { RevenueStatsSkeleton } from "@/components/admin/RevenueStats";
+import SubscribersCard, { SUBSCRIBERS_TITLE } from "@/components/admin/SubscribersCard";
+import TrialToPaidCard, { TRIAL_TO_PAID_TITLE } from "@/components/admin/TrialToPaidCard";
+import { parsePeriod } from "@/lib/admin-period";
 import { adminMetadata, requireAdmin } from "@/lib/services/admin-access";
-import { getSubscriptionStats } from "@/lib/services/admin-subscriptions";
-import { LIFETIME_FREE_CAP, PRO_PRICE_USD } from "@/lib/subscription";
 
 export const generateMetadata = () => adminMetadata("Revenue");
 
-export default async function AdminRevenuePage() {
+const PATH = "/admin/revenue";
+
+interface AdminRevenuePageProps {
+  searchParams: Promise<{ period?: string | string[] }>;
+}
+
+export default async function AdminRevenuePage({ searchParams }: AdminRevenuePageProps) {
   await requireAdmin();
-  const subscriptions = await getSubscriptionStats();
+  const period = parsePeriod((await searchParams).period);
 
   return (
     <>
       <AdminPageHead
         title="Revenue"
         description="Trials, payers, and estimated monthly income, before discounts, fees, and tax."
-      />
+      >
+        <PeriodControl path={PATH} selected={period} />
+      </AdminPageHead>
 
-      <h2 className="mb-2 text-[15px] font-semibold tracking-[-0.01em]">Subscriptions</h2>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <AdminStat
-          label="Active trials"
-          value={subscriptions.trials.toLocaleString("en-US")}
-          detail="Not subscribed yet"
+      <div className="grid grid-cols-12 gap-4 max-[42.5em]:gap-3">
+        <CardBoundary
+          title="Subscription totals"
+          subject="subscription totals"
+          className="col-span-12"
+          route={PATH}
+          skeleton={<RevenueStatsSkeleton />}
+          load={() => RevenueStats({ period })}
         />
-        <AdminStat
-          label="Trials ending soon"
-          value={subscriptions.trialsEndingSoon.toLocaleString("en-US")}
-          detail={`Within ${ENDING_SOON_DAYS} days`}
+        <CardBoundary
+          title={MRR_BY_MONTH_TITLE}
+          subject="MRR by month"
+          className="col-span-8 max-[67.5em]:col-span-12"
+          route={PATH}
+          skeleton={<CardSkeleton title={MRR_BY_MONTH_TITLE} height="h-[260px]" />}
+          load={MrrByMonthCard}
         />
-        <AdminStat
-          label="Expired trials"
-          value={subscriptions.expiredTrials.toLocaleString("en-US")}
-          detail="Never subscribed"
+        <CardBoundary
+          title={TRIAL_TO_PAID_TITLE}
+          subject="trial to paid"
+          className="col-span-4 max-[67.5em]:col-span-12"
+          route={PATH}
+          skeleton={<CardSkeleton title={TRIAL_TO_PAID_TITLE} height="h-[260px]" />}
+          load={() => TrialToPaidCard({ period })}
         />
-        <AdminStat
-          label="Paying drivers"
-          value={subscriptions.paying.total.toLocaleString("en-US")}
-          detail={`${subscriptions.paying.stripe} Stripe, ${subscriptions.paying.apple} App Store. Includes renewal turned off until the paid period ends`}
+        <CardBoundary
+          title={GAINED_LOST_TITLE}
+          subject="subscribers gained and lost"
+          className="col-span-7 max-[67.5em]:col-span-12"
+          route={PATH}
+          skeleton={<CardSkeleton title={GAINED_LOST_TITLE} height="h-[260px]" />}
+          load={GainedLostCard}
         />
-        <AdminStat
-          label="Past due"
-          value={subscriptions.pastDue.toLocaleString("en-US")}
-          detail="Last payment failed"
+        <CardBoundary
+          title={SUBSCRIBERS_TITLE}
+          subject="subscribers"
+          className="col-span-5 max-[67.5em]:col-span-12"
+          route={PATH}
+          skeleton={<CardSkeleton title={SUBSCRIBERS_TITLE} height="h-[260px]" />}
+          load={SubscribersCard}
         />
-        <AdminStat
-          label="Canceled"
-          value={subscriptions.canceled.toLocaleString("en-US")}
-          detail="Now, not counting drivers who resubscribed"
+        <CardBoundary
+          title={CHURN_TITLE}
+          subject="churn and recovery"
+          className="col-span-12"
+          route={PATH}
+          skeleton={<CardSkeleton title={CHURN_TITLE} height="h-[260px]" />}
+          load={ChurnCard}
         />
-        <AdminStat
-          label="Trial-to-paid"
-          value={formatRate(subscriptions.conversion.rate)}
-          detail={`${subscriptions.conversion.converted} of ${subscriptions.conversion.ended} accounts whose trial ended`}
-        />
-        <AdminStat
-          label="Estimated MRR"
-          value={subscriptions.estimatedMrrUsd.toLocaleString("en-US", {
-            style: "currency",
-            currency: "USD",
-          })}
-          detail={`Payers x $${PRO_PRICE_USD}, before discounts, fees, and tax`}
-        />
-        <AdminStat
-          label="Lifetime-free slots"
-          value={`${subscriptions.lifetimeSlotsUsed} of ${LIFETIME_FREE_CAP}`}
-          detail="Includes internal accounts"
+        <CardBoundary
+          title={ACCOUNTS_TITLE}
+          subject="accounts by subscription"
+          className="col-span-12"
+          route={PATH}
+          skeleton={<CardSkeleton title={ACCOUNTS_TITLE} height="h-[260px]" />}
+          load={AccountsBySubscriptionCard}
         />
       </div>
     </>
