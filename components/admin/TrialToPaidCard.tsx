@@ -9,7 +9,7 @@ import { getRevenueRows } from "@/lib/services/admin-revenue";
 
 export const TRIAL_TO_PAID_TITLE = "Trial to paid";
 
-const TAGS: Record<Period, string> = {
+export const TRIAL_TAGS: Record<Period, string> = {
   "30": "Trials that ended: last 30 days",
   "90": "Trials that ended: last 90 days",
   all: "Trials that ended: all time",
@@ -22,7 +22,7 @@ export default async function TrialToPaidCard({ period }: { period: Period }) {
 
   return (
     <AdminCard title={TRIAL_TO_PAID_TITLE} icon="flag">
-      <PeriodTag className="mb-4">{TAGS[period]}</PeriodTag>
+      <PeriodTag className="mb-4">{TRIAL_TAGS[period]}</PeriodTag>
       <Gauge share={result.rate} caption="subscribed" emptyLabel="None" />
       {result.comparison && (
         <p className="mt-3 flex flex-wrap items-center justify-center gap-2 text-sm text-muted">

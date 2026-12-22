@@ -6,6 +6,7 @@ import {
   firstColumnKey,
   formatAxis,
   formatAxisUsd,
+  formatPercent,
   gaugeSegments,
   MAX_MONTHS,
   monthColumns,
@@ -86,6 +87,17 @@ describe("axisTicks", () => {
     [150, -50, [-50, 0, 50, 100, 150]],
   ])("covers %d down to %d with whole steps through zero", (max, min, expected) => {
     expect(axisTicks(max, min)).toEqual(expected);
+  });
+});
+
+describe("formatPercent", () => {
+  it.each([
+    [0, "0%"],
+    [0.374, "37%"],
+    [0.6, "60%"],
+    [1, "100%"],
+  ])("formats %s as %s", (value, label) => {
+    expect(formatPercent(value)).toBe(label);
   });
 });
 

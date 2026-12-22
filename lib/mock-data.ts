@@ -1,7 +1,7 @@
 import { EntrySource, Platform, type Shift } from "@/types/shift";
 
-// Matches prototypes/dashboard-v2.html: one car, odometer readings chain
-// across shifts so distanceKm always equals endOdometer - startOdometer.
+// One car: odometer readings chain across shifts so distanceKm always equals
+// endOdometer - startOdometer.
 export const mockShifts: Shift[] = [
   {
     id: "shift-3",

@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import AdminCard from "@/components/admin/AdminCard";
 import Facts from "@/components/admin/Facts";
+import ScrollToHash from "@/components/admin/ScrollToHash";
 import { MONTHLY_DAYS } from "@/lib/admin-engagement";
 import { formatDay } from "@/lib/admin-format";
 import { formatRate, rate } from "@/lib/admin-growth";
@@ -42,7 +43,7 @@ export default async function AccountStandingCard() {
     },
   ];
   const total = groups.reduce((sum, { count }) => sum + count, 0);
-  const thisWeek = growth.weekly[growth.weekly.length - 1];
+  const { newThisWeek } = growth;
   const since = history.countingSince && formatDay(history.countingSince);
   const deleted = history.deleted.toLocaleString("en-US");
   const counted = (detail: string) => (since ? detail : "Counting hasn't started");
@@ -64,7 +65,7 @@ export default async function AccountStandingCard() {
       )}
       <ul className="text-sm">
         {groups.map(({ id, label, detail, count, color }) => (
-          <li key={id} id={id} className="flex items-center gap-2.5 border-border-light py-2.5 not-first:border-t">
+          <li key={id} id={id} className="flex scroll-mt-4 items-center gap-2.5 border-border-light py-2.5 not-first:border-t">
             <span aria-hidden="true" className={`size-2.5 flex-none rounded-[3px] ${color}`} />
             <span>
               {label}
@@ -79,12 +80,13 @@ export default async function AccountStandingCard() {
           </li>
         ))}
       </ul>
+      <ScrollToHash id="never-logged" />
       <Facts
         facts={[
           {
             label: "New this week",
-            detail: `Since ${thisWeek.label} (UTC)`,
-            value: thisWeek.count.toLocaleString("en-US"),
+            detail: `Since ${newThisWeek.since.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })} (UTC)`,
+            value: newThisWeek.count.toLocaleString("en-US"),
           },
           {
             label: "Accounts ever created",

@@ -1,38 +1,30 @@
 import { cache } from "react";
 import { parseAdminEmails, realUserWhere } from "@/lib/admin";
-import {
-  firstWeekStart,
-  rate,
-  SIGN_UP_WEEKS,
-  weeklySignUps,
-  type WeeklyCount,
-} from "@/lib/admin-growth";
+import { rate, startOfWeekUTC } from "@/lib/admin-growth";
 import { prisma } from "@/lib/prisma";
 
 export interface GrowthStats {
   totalUsers: number;
   verifiedUsers: number;
   verifiedRate: number | null;
-  weekly: WeeklyCount[];
+  /** Accounts created since Monday 00:00 UTC. */
+  newThisWeek: { since: Date; count: number };
 }
 
 export const getGrowthStats = cache(async (): Promise<GrowthStats> => {
-  const now = new Date();
   const realUsers = realUserWhere(parseAdminEmails(process.env.ADMIN_EMAILS));
+  const since = startOfWeekUTC(new Date());
 
-  const [totalUsers, verifiedUsers, recent] = await Promise.all([
+  const [totalUsers, verifiedUsers, newThisWeek] = await Promise.all([
     prisma.user.count({ where: realUsers }),
     prisma.user.count({ where: { ...realUsers, emailVerified: { not: null } } }),
-    prisma.user.findMany({
-      where: { ...realUsers, createdAt: { gte: firstWeekStart(now, SIGN_UP_WEEKS) } },
-      select: { createdAt: true },
-    }),
+    prisma.user.count({ where: { ...realUsers, createdAt: { gte: since } } }),
   ]);
 
   return {
     totalUsers,
     verifiedUsers,
     verifiedRate: rate(verifiedUsers, totalUsers),
-    weekly: weeklySignUps(recent.map((u) => u.createdAt), now),
+    newThisWeek: { since, count: newThisWeek },
   };
 });

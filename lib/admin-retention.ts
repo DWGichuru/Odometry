@@ -31,7 +31,7 @@ export function firstCohortStart(now: Date, months = COHORT_MONTHS): Date {
 }
 
 /** Week 1 is days 7 to 13 after sign-up; the first 7 days are activation. */
-function retentionCell(drivers: DriverHistory[], week: number, now: Date): RetentionCell {
+export function retentionCell(drivers: DriverHistory[], week: number, now: Date): RetentionCell {
   const eligible = drivers.filter((d) => now.getTime() - d.signedUpAt.getTime() >= (week + 1) * WEEK_MS);
   const retained = eligible.filter((d) => {
     const start = d.signedUpAt.getTime() + week * WEEK_MS;

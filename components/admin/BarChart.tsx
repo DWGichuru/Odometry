@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type CSSProperties, type KeyboardEvent, type ReactElement } from "react";
-import { axisTicks, formatAxis, formatAxisUsd, type ChartColumn } from "@/lib/admin-chart";
+import { axisTicks, formatAxis, formatAxisUsd, formatPercent, type ChartColumn } from "@/lib/admin-chart";
 import { formatMoney } from "@/lib/currency";
 
 export interface ChartSeries {
@@ -10,6 +10,8 @@ export interface ChartSeries {
   color: "series-1" | "series-2" | "series-3" | "bar-base" | "bar-strong" | "loss";
   /** Drawn down from zero. Its values stay positive. */
   below?: boolean;
+  /** Drawn narrower, from zero, in front of the stack: a part of it, not added to it. */
+  inside?: boolean;
 }
 
 interface BarChartProps {
@@ -21,9 +23,18 @@ interface BarChartProps {
   showTotal: boolean;
   /** Names the total column, "Total" by default. */
   totalLabel?: string;
-  unit?: "count" | "usd";
+  /** "percent" values are rates from 0 to 1. */
+  unit?: Unit;
   /** The total subtracts series drawn below zero and shows a sign, such as "+90". */
   signedTotal?: boolean;
+  /** Text-only columns after the series, such as Share. Values come from each column's `text`. */
+  extra?: { key: string; label: string }[];
+  /** The hatched key entry. */
+  partialLabel?: string;
+  /** The dashed key entry, shown when a column has a pending series. */
+  pendingLabel?: string;
+  /** Axis labels are dates, such as "Nov 16", so they thin out sooner. */
+  dates?: boolean;
 }
 
 const FILL: Record<ChartSeries["color"], string> = {
@@ -34,6 +45,9 @@ const FILL: Record<ChartSeries["color"], string> = {
   "bar-strong": "bg-bar-strong",
   loss: "bg-loss",
 };
+type Unit = "count" | "usd" | "percent";
+
+const PENDING_TEXT = "Too early";
 const HATCH = "bg-[image:repeating-linear-gradient(-45deg,transparent_0_5px,var(--surface)_5px_8px)]";
 /** With more columns than this, axis labels thin out sooner. */
 const DENSE_AFTER = 8;
@@ -48,8 +62,10 @@ function columnName(column: ChartColumn): string {
 }
 
 /** Hides labels by container width, counted from the latest so it always shows. */
-function axisLabelClass(fromEnd: number, dense: boolean): string {
-  if (!dense) return fromEnd % 2 ? "@max-[14em]:hidden" : "";
+function axisLabelClass(fromEnd: number, dense: boolean, dates: boolean): string {
+  if (!dense) return fromEnd % 2 ? (dates ? "@max-[20em]:hidden" : "@max-[14em]:hidden") : "";
+  // Dates are wider than month names, so keep one label in four once the chart narrows.
+  if (dates) return fromEnd % 4 ? "@max-[38em]:hidden" : "";
   if (fromEnd % 6 === 0) return "";
   if (fromEnd % 4 === 0) return "@max-[14em]:hidden";
   return fromEnd % 2 ? "@max-[38em]:hidden" : "@max-[20em]:hidden";
@@ -59,19 +75,23 @@ const sumOf = (column: ChartColumn, series: ChartSeries[]) =>
   series.reduce((sum, s) => sum + column.values[s.key], 0);
 
 /** How the chart prints values, totals, and axis labels. */
-function chartFormat(series: ChartSeries[], unit: "count" | "usd", signedTotal: boolean) {
-  const above = series.filter((s) => !s.below);
+function chartFormat(series: ChartSeries[], unit: Unit, signedTotal: boolean) {
+  const above = series.filter((s) => !s.below && !s.inside);
   const below = series.filter((s) => s.below);
-  const value = unit === "usd" ? usd : count;
+  const inside = series.filter((s) => s.inside);
+  const value = unit === "usd" ? usd : unit === "percent" ? formatPercent : count;
   const total = (column: ChartColumn) =>
-    signedTotal ? sumOf(column, above) - sumOf(column, below) : sumOf(column, series);
+    signedTotal ? sumOf(column, above) - sumOf(column, below) : sumOf(column, [...above, ...below]);
   const totalText = (column: ChartColumn) => {
     const sum = total(column);
     return signedTotal && sum > 0 ? `+${value(sum)}` : value(sum);
   };
   // Labels below zero show their size: the chart reads "50 lost", not "-50".
-  const axis = (tick: number) => (unit === "usd" ? formatAxisUsd : formatAxis)(Math.abs(tick));
-  return { above, below, value, totalText, axis };
+  const axis = (tick: number) =>
+    (unit === "usd" ? formatAxisUsd : unit === "percent" ? formatPercent : formatAxis)(Math.abs(tick));
+  const cell = (column: ChartColumn, s: ChartSeries) =>
+    column.pending?.includes(s.key) ? PENDING_TEXT : value(column.values[s.key]);
+  return { above, below, inside, value, cell, totalText, axis };
 }
 
 type Format = ReturnType<typeof chartFormat>;
@@ -105,16 +125,40 @@ function ColumnBars({ column, format, y }: ColumnBarsProps) {
       edge += up ? height : -height;
     });
   }
+  const narrow = "absolute left-1/2 w-[min(44%,32px)] -translate-x-1/2";
+  for (const s of format.inside) {
+    if (column.pending?.includes(s.key)) {
+      // A column still in progress is hatched already, so it needs no marker.
+      if (column.partial) continue;
+      bars.push(
+        <i
+          key={s.key}
+          style={vars({ b: zero })}
+          className={`${narrow} bottom-[calc(var(--b)*1%)] h-7 rounded-t-sm border-2 border-b-0 border-dashed border-surface`}
+        />,
+      );
+    } else if (column.values[s.key] > 0) {
+      bars.push(
+        <i
+          key={s.key}
+          style={vars({ b: zero, t: y(column.values[s.key]) - zero })}
+          className={`${narrow} bottom-[calc(var(--b)*1%)] h-[calc(var(--t)*1%)] rounded-t-sm ${FILL[s.color]} ${column.partial ? HATCH : ""}`}
+        />,
+      );
+    }
+  }
   return bars;
 }
 
-function Readout({ column, series, showTotal, totalLabel, format }: {
-  column: ChartColumn;
+interface TableProps {
   series: ChartSeries[];
   showTotal: boolean;
   totalLabel: string;
+  extra: { key: string; label: string }[];
   format: Format;
-}) {
+}
+
+function Readout({ column, series, showTotal, totalLabel, extra, format }: TableProps & { column: ChartColumn }) {
   const item = "inline-flex items-baseline gap-[7px]";
   const figure = "font-semibold text-foreground not-italic tabular-nums";
   return (
@@ -128,7 +172,7 @@ function Readout({ column, series, showTotal, totalLabel, format }: {
             <span key={s.key} className={item}>
               <i className={`size-2.5 flex-none self-center rounded-[3px] ${FILL[s.color]}`} />
               {s.label}
-              <em className={figure}>{format.value(column.values[s.key])}</em>
+              <em className={figure}>{format.cell(column, s)}</em>
             </span>
           ))}
           {showTotal && (
@@ -137,19 +181,19 @@ function Readout({ column, series, showTotal, totalLabel, format }: {
               <em className={figure}>{format.totalText(column)}</em>
             </span>
           )}
+          {extra.map((e) => (
+            <span key={e.key} className={item}>
+              {e.label}
+              <em className={figure}>{column.text?.[e.key]}</em>
+            </span>
+          ))}
         </>
       )}
     </>
   );
 }
 
-function DataTable({ columns, series, showTotal, totalLabel, format }: {
-  columns: ChartColumn[];
-  series: ChartSeries[];
-  showTotal: boolean;
-  totalLabel: string;
-  format: Format;
-}) {
+function DataTable({ columns, series, showTotal, totalLabel, extra, format }: TableProps & { columns: ChartColumn[] }) {
   const head = "pb-[7px] pl-4 text-right font-medium";
   const cell = "py-[7px] pl-4 text-right";
   return (
@@ -161,6 +205,9 @@ function DataTable({ columns, series, showTotal, totalLabel, format }: {
             <th key={s.key} scope="col" className={head}>{s.label}</th>
           ))}
           {showTotal && <th scope="col" className={head}>{totalLabel}</th>}
+          {extra.map((e) => (
+            <th key={e.key} scope="col" className={head}>{e.label}</th>
+          ))}
         </tr>
       </thead>
       <tbody>
@@ -168,15 +215,18 @@ function DataTable({ columns, series, showTotal, totalLabel, format }: {
           <tr key={column.label} className="border-t border-border-light">
             <th scope="row" className="py-[7px] text-left font-medium whitespace-nowrap">{columnName(column)}</th>
             {column.missing ? (
-              <td colSpan={series.length + (showTotal ? 1 : 0)} className={`${cell} text-text-secondary`}>
+              <td colSpan={series.length + (showTotal ? 1 : 0) + extra.length} className={`${cell} text-text-secondary`}>
                 {column.missing}
               </td>
             ) : (
               <>
                 {series.map((s) => (
-                  <td key={s.key} className={cell}>{format.value(column.values[s.key])}</td>
+                  <td key={s.key} className={cell}>{format.cell(column, s)}</td>
                 ))}
                 {showTotal && <td className={cell}>{format.totalText(column)}</td>}
+                {extra.map((e) => (
+                  <td key={e.key} className={cell}>{column.text?.[e.key]}</td>
+                ))}
               </>
             )}
           </tr>
@@ -194,15 +244,22 @@ export default function BarChart({
   totalLabel = "Total",
   unit = "count",
   signedTotal = false,
+  extra = [],
+  partialLabel = "Month in progress",
+  pendingLabel = "Too early to count",
+  dates = false,
 }: BarChartProps) {
-  const lastFull = columns.findLastIndex((column) => !column.partial);
+  // Starts on the newest column with every figure in, as the mockups do.
+  const lastFull = columns.findLastIndex((column) => !column.partial && !column.pending?.length);
   const [selected, setSelected] = useState(lastFull === -1 ? columns.length - 1 : lastFull);
   const format = chartFormat(series, unit, signedTotal);
   const shown = columns.filter((column) => !column.missing);
+  // Rates get ticks in whole percents, then go back to 0 to 1 like their values.
+  const scale = unit === "percent" ? 100 : 1;
   const ticks = axisTicks(
-    Math.max(0, ...shown.map((c) => sumOf(c, format.above))),
-    -Math.max(0, ...shown.map((c) => sumOf(c, format.below))),
-  );
+    Math.max(0, ...shown.map((c) => sumOf(c, format.above))) * scale,
+    -Math.max(0, ...shown.map((c) => sumOf(c, format.below))) * scale,
+  ).map((tick) => tick / scale);
   const low = ticks[0];
   const span = ticks.at(-1)! - low;
   const y = (value: number) => ((value - low) / span) * 100;
@@ -211,8 +268,9 @@ export default function BarChart({
   const readoutText = (column: ChartColumn) =>
     column.missing ??
     [
-      ...series.map((s) => `${s.label} ${format.value(column.values[s.key])}`),
+      ...series.map((s) => `${s.label} ${format.cell(column, s)}`),
       ...(showTotal ? [`${totalLabel} ${format.totalText(column)}`] : []),
+      ...extra.map((e) => `${e.label} ${column.text?.[e.key] ?? ""}`),
     ].join(", ");
 
   const select = (index: number) => setSelected(Math.max(0, Math.min(columns.length - 1, index)));
@@ -229,7 +287,7 @@ export default function BarChart({
     event.preventDefault();
     select(next);
   };
-  const tableProps = { series, showTotal, totalLabel, format };
+  const tableProps = { series, showTotal, totalLabel, extra, format };
 
   return (
     <div className="@container">
@@ -283,7 +341,7 @@ export default function BarChart({
               <span
                 className={`absolute top-[calc(100%+8px)] left-1/2 -translate-x-1/2 text-xs whitespace-nowrap ${
                   i === selected ? "font-semibold text-foreground" : "text-muted"
-                } ${axisLabelClass(columns.length - 1 - i, dense)}`}
+                } ${axisLabelClass(columns.length - 1 - i, dense, dates)}`}
               >
                 {column.short}
               </span>
@@ -299,10 +357,16 @@ export default function BarChart({
             {s.label}
           </li>
         ))}
+        {columns.some((column) => !column.partial && column.pending?.length) && (
+          <li className="flex items-center gap-2">
+            <i className="h-2.5 w-4 flex-none rounded-[3px] border-2 border-dashed border-bar-base" />
+            {pendingLabel}
+          </li>
+        )}
         {columns.some((column) => column.partial) && (
           <li className="flex items-center gap-2">
             <i className={`h-2.5 w-4 flex-none rounded-[3px] ${FILL[series[0].color]} ${HATCH}`} />
-            Month in progress
+            {partialLabel}
           </li>
         )}
       </ul>

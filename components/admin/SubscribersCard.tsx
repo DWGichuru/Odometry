@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import AdminCard from "@/components/admin/AdminCard";
 import { EmptyBox } from "@/components/admin/CardStates";
+import ScrollToHash from "@/components/admin/ScrollToHash";
 import SplitBar from "@/components/admin/SplitBar";
 import {
   formatShare,
@@ -25,6 +26,8 @@ const verb = (value: number) => (value === 1 ? "is" : "are");
 const split = ({ stripe, apple }: ByProvider) => `${count(stripe)} Stripe, ${count(apple)} App Store`;
 
 interface LegendRowProps {
+  /** A link target, such as "past-due". */
+  id?: string;
   dot: string;
   label: string;
   detail: ReactNode;
@@ -32,9 +35,9 @@ interface LegendRowProps {
   total: number;
 }
 
-function LegendRow({ dot, label, detail, value, total }: LegendRowProps) {
+function LegendRow({ id, dot, label, detail, value, total }: LegendRowProps) {
   return (
-    <li className="flex items-center gap-2.5 py-2.5 [&+&]:border-t [&+&]:border-border-light">
+    <li id={id} className="flex scroll-mt-4 items-center gap-2.5 py-2.5 [&+&]:border-t [&+&]:border-border-light">
       <i className={`size-2.5 flex-none rounded-[3px] ${dot}`} />
       <span className="min-w-0">
         {label}
@@ -116,6 +119,7 @@ export default async function SubscribersCard() {
           total={total}
         />
         <LegendRow
+          id="past-due"
           dot="bg-neutral-fill"
           label="Past due"
           detail={
@@ -140,6 +144,7 @@ export default async function SubscribersCard() {
           total={total}
         />
       </ul>
+      <ScrollToHash id="past-due" />
       <p className="max-w-[75ch] pt-3 text-[13px] text-muted">
         {count(subscribers.pastFreeMonth)} {verb(subscribers.pastFreeMonth)} past their free month and{" "}
         {count(subscribers.inFreeMonth)} {verb(subscribers.inFreeMonth)} still in it. Drivers who turned

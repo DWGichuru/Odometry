@@ -1,6 +1,7 @@
 import AdminCard from "@/components/admin/AdminCard";
 import Facts from "@/components/admin/Facts";
 import MeterRow from "@/components/admin/MeterRow";
+import ScrollToHash from "@/components/admin/ScrollToHash";
 import { STUCK_SESSION_HOURS } from "@/lib/admin-feature-use";
 import { formatRate } from "@/lib/admin-growth";
 import { periodTag, type Period } from "@/lib/admin-period";
@@ -60,7 +61,7 @@ export default async function InsightsColumn({ period }: { period: Period }) {
       </AdminCard>
       <div className="grid flex-1">
         <AdminCard title={UNFINISHED_TITLE} subtitle="Now" icon="flag">
-          <ul id="unfinished" className="text-sm">
+          <ul id="unfinished" className="scroll-mt-4 text-sm">
             {unfinished.map(({ label, detail, value }) => (
               <li key={label} className="flex items-center gap-2.5 border-border-light py-2.5 [&+&]:border-t">
                 <span>
@@ -71,6 +72,7 @@ export default async function InsightsColumn({ period }: { period: Period }) {
               </li>
             ))}
           </ul>
+          <ScrollToHash id="unfinished" />
         </AdminCard>
       </div>
     </div>

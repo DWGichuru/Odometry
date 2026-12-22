@@ -1,6 +1,7 @@
 import AdminCard from "@/components/admin/AdminCard";
 import Facts from "@/components/admin/Facts";
 import MeterRow from "@/components/admin/MeterRow";
+import ScrollToHash from "@/components/admin/ScrollToHash";
 import { accountsBySubscription, formatShare } from "@/lib/admin-revenue";
 import { getRevenueRows } from "@/lib/services/admin-revenue";
 import { LIFETIME_FREE_CAP } from "@/lib/subscription";
@@ -23,6 +24,7 @@ export default async function AccountsBySubscriptionCard() {
         {accounts.rows.map((row) => (
           <MeterRow
             key={row.state}
+            id={row.state === "trial" ? "trials" : undefined}
             label={row.label}
             detail={row.detail ?? undefined}
             value={count(row.count)}
@@ -32,6 +34,7 @@ export default async function AccountsBySubscriptionCard() {
           />
         ))}
       </ul>
+      <ScrollToHash id="trials" />
       <Facts
         facts={[
           {

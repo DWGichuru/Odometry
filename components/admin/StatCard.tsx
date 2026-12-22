@@ -32,8 +32,9 @@ interface StatCardProps {
   /** Shows `when` as a period tag, for a figure the period control changes. */
   tagged?: boolean;
   icon: AdminIconName;
-  /** Null shows "No data yet". */
+  /** Null shows `emptyLabel`. */
   value: string | null;
+  emptyLabel?: string;
   comparison: Comparison;
   /** A second line under the comparison. */
   note?: string;
@@ -42,7 +43,18 @@ interface StatCardProps {
   className: string;
 }
 
-export default function StatCard({ title, when, tagged = false, icon, value, comparison, note, lead = false, className }: StatCardProps) {
+export default function StatCard({
+  title,
+  when,
+  tagged = false,
+  icon,
+  value,
+  emptyLabel = "No data yet",
+  comparison,
+  note,
+  lead = false,
+  className,
+}: StatCardProps) {
   const soft = lead ? "text-accent-ink-soft" : "text-muted";
   const size = lead
     ? "text-[40px] leading-none max-[22em]:text-[30px]"
@@ -72,7 +84,7 @@ export default function StatCard({ title, when, tagged = false, icon, value, com
         </span>
       </div>
       <p className={`flex flex-wrap items-center gap-x-2.5 gap-y-1 font-semibold tracking-[-0.035em] ${size}`}>
-        {value ?? <span className={`text-[22px] tracking-[-0.02em] ${lead ? "" : "text-text-secondary"}`}>No data yet</span>}
+        {value ?? <span className={`text-[22px] tracking-[-0.02em] ${lead ? "" : "text-text-secondary"}`}>{emptyLabel}</span>}
         {comparison.change && <ChangePill change={comparison.change} lead={lead} />}
       </p>
       <p className={`mt-auto pt-2 text-[13px] ${soft}`}>

@@ -17,7 +17,7 @@ import {
 import { PRO_PRICE_USD } from "@/lib/subscription";
 
 const TITLES = ["Estimated MRR", "Paying drivers", "Payers kept", "Active trials"] as const;
-const KEPT_TAGS: Record<Period, string> = {
+export const KEPT_TAGS: Record<Period, string> = {
   "30": "Paying 30 days ago",
   "90": "Paying 90 days ago",
   all: "All subscribers",

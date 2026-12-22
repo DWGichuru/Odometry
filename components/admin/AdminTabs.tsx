@@ -5,7 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { parsePeriod } from "@/lib/admin-period";
 
 const TABS = [
-  { href: "/admin", label: "Overview" },
+  { href: "/admin", label: "Overview", hasPeriod: true },
   { href: "/admin/drivers", label: "Drivers" },
   { href: "/admin/revenue", label: "Revenue", hasPeriod: true },
   { href: "/admin/usage", label: "Usage", hasPeriod: true },

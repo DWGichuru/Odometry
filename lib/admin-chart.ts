@@ -8,6 +8,10 @@ export interface ChartColumn {
   partial: boolean;
   /** Why the column has no figures, such as "No snapshot". Shown instead of its values. */
   missing?: string;
+  /** Series with no figure yet, shown as "Too early" and drawn as a dashed marker. */
+  pending?: string[];
+  /** Values for the chart's text-only columns, such as Share. */
+  text?: Record<string, string>;
 }
 
 export const MAX_MONTHS = 12;
@@ -81,6 +85,11 @@ export function formatAxis(value: number): string {
 
 export function formatAxisUsd(value: number): string {
   return `$${formatAxis(value)}`;
+}
+
+/** A rate from 0 to 1 as a whole percent, such as "40%". */
+export function formatPercent(value: number): string {
+  return `${Math.round(value * 100)}%`;
 }
 
 export interface DonutArc {
