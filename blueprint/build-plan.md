@@ -59,7 +59,7 @@
   - [x] 22d. Revenue tab - estimated MRR, payers kept, trial to paid, and subscribers gained and lost, plus the figures moved from 21b-3: churn, recovery from failed payments, drivers who turned off renewal, and past MRR
   - [x] 22e. Overview tab - top figures, sign-ups chart, needs-attention list, and monthly trends, built from the parts above; delete `prototypes/` when it is done
 - [ ] 23. **Outside data on the admin dashboard** - bring in the revenue and cost figures only vendors hold (plan: `blueprint/reference/admin-dashboard/02-outside-sources-plan.md`)
-  - [ ] 23a. Vendor links - a card on `/admin` linking to App Store Connect, Vercel, Resend, Stripe, and OpenAI, saying what to check in each
+  - [x] 23a. Vendor links - a card on `/admin` linking to App Store Connect, Vercel, Resend, Stripe, and OpenAI, saying what to check in each
   - [ ] 23b. Daily metrics job and Stripe revenue - a protected daily job, plus real MRR, net revenue, refunds, fees, and checkout abandonment
   - [ ] 23c. OpenAI billed cost - daily AI spend compared with the app's own usage records from 21c
   - [ ] 23d. App Store sales - daily downloads, proceeds, and paid subscribers, plus combined Stripe and Apple revenue; build after the first App Store sales

@@ -8,6 +8,7 @@ import PeriodControl from "@/components/admin/PeriodControl";
 import RetentionByMonthCard, { RETENTION_BY_MONTH_TITLE } from "@/components/admin/RetentionByMonthCard";
 import SignUpsCard, { SIGN_UPS_TITLE } from "@/components/admin/SignUpsCard";
 import TrialToPaidStat, { TRIAL_TO_PAID_STAT_TITLE } from "@/components/admin/TrialToPaidStat";
+import VendorLinksCard from "@/components/admin/VendorLinksCard";
 import { parsePeriod } from "@/lib/admin-period";
 import { adminMetadata, requireAdmin } from "@/lib/services/admin-access";
 
@@ -83,6 +84,9 @@ export default async function AdminOverviewPage({ searchParams }: AdminOverviewP
           skeleton={<CardSkeleton title={GAINED_LOST_TITLE} height="h-[260px]" />}
           load={GainedLostCard}
         />
+        <div className="col-span-12">
+          <VendorLinksCard />
+        </div>
       </div>
     </>
   );
