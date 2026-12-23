@@ -13,6 +13,7 @@ type PropsInput<N extends EventName> = [EventProps[N]] extends [NoProps]
 export type TrackInput<N extends EventName> = {
   userId?: string | null;
   subjectId?: string | null;
+  visitId?: string | null;
   /** For requests whose headers don't show the client, such as iOS sign-up. */
   client?: EventClient;
 } & PropsInput<N>;
@@ -29,9 +30,9 @@ async function writeEvent(name: EventName, input: TrackInput<EventName>): Promis
 
   // One statement, so an opted-out driver costs no extra round trip.
   await prisma.$executeRaw`
-    INSERT INTO "AppEvent" ("id", "name", "client", "clientVersion", "userId", "subjectId", "props", "createdAt")
+    INSERT INTO "AppEvent" ("id", "name", "client", "clientVersion", "userId", "subjectId", "visitId", "props", "createdAt")
     SELECT ${randomUUID()}, ${name}, ${client}::"EventClient", ${clientVersion}, ${userId},
-           ${input.subjectId ?? null}, ${JSON.stringify(input.props ?? {})}::jsonb,
+           ${input.subjectId ?? null}, ${input.visitId ?? null}, ${JSON.stringify(input.props ?? {})}::jsonb,
            now() AT TIME ZONE 'UTC'
     WHERE ${userId}::text IS NULL
        OR EXISTS (SELECT 1 FROM "User" WHERE "id" = ${userId} AND "usageTracking")`;

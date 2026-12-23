@@ -6,6 +6,14 @@ export function detectInstallPlatform(userAgent: string): InstallPlatform {
   return "other";
 }
 
+/** True when the site is running as an installed app. Browser only. */
+export function isStandalone(): boolean {
+  return (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    (navigator as unknown as { standalone?: boolean }).standalone === true
+  );
+}
+
 export interface InstallDismissState {
   count: number;
   dismissedAt: number;

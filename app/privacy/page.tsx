@@ -92,7 +92,7 @@ export default function PrivacyPage() {
             <strong className="text-foreground">The short version:</strong>{" "}we collect what the
             app needs to track your shifts and bill your subscription, plus basic records of how
             Odometry is used so we can fix problems and improve it. We keep those records
-            ourselves, and you can turn them off. We don&rsquo;t sell your data, show ads, use
+            ourselves, and you can turn them off for your account. We don&rsquo;t sell your data, show ads, use
             third-party analytics tools, or track you across other apps and websites. You can
             delete your account and all of its data at any time from the Profile screen.
           </p>
@@ -151,14 +151,27 @@ export default function PrivacyPage() {
           </p>
           <p>
             <strong className="text-foreground">Usage records.</strong>{" "}We record whether you use
-            the website or the iOS app, when the iOS app opens, and the result of actions such as
-            signing up, reading a photo or screenshot, starting or ending a shift, saving a shift,
+            the website or the iOS app, when the iOS app opens, which pages of the website are
+            opened, whether the website is installed as an app, whether the camera starts, and the
+            result of actions such as signing up, reading a photo or screenshot, starting or ending a shift, saving a shift,
             asking for insights, exporting, or starting a checkout. We also record whether you
             changed a value the AI read, but not the value itself. When you are signed in, these
             records are linked to your account. They never include your earnings, odometer
-            readings, photos, or location. We delete them after 13 months, and you can turn them
-            off at any time in <strong className="text-foreground">Profile &rarr; Usage
-            records</strong>.
+            readings, photos, or location. We delete them after 13 months.
+          </p>
+          <p>
+            <strong className="text-foreground">Website visits.</strong>{" "}We record pages opened
+            on the website even if you are signed out. On the first page of a visit, we also record
+            the name of the website that referred you and any campaign name in the link. A random
+            number groups the pages of one visit. It isn&rsquo;t saved on your device, and it is
+            replaced when you close or reload the page. If you sign up or sign in during a visit,
+            that number connects the pages you opened beforehand to your account.
+          </p>
+          <p>
+            You can turn off usage records for your account at any time in{" "}
+            <strong className="text-foreground">Profile &rarr; Usage records</strong>. That covers
+            what you do while signed in. Pages opened while signed out are still counted, without
+            your name or account.
           </p>
         </Section>
 
@@ -250,7 +263,9 @@ export default function PrivacyPage() {
           <p>
             We keep your account and shift data until you delete it. Deleting a shift removes it
             immediately. Cancelled in-progress shifts stay in your account until you delete the
-            account. Usage records are deleted after 13 months.
+            account. Usage records are deleted after 13 months. Records of pages opened while
+            signed out aren&rsquo;t part of your account, so they stay for those 13 months even if
+            you delete it, with nothing left that connects them to you.
           </p>
           <p>
             <strong className="text-foreground">To delete your account,</strong> go to{" "}
@@ -286,7 +301,7 @@ export default function PrivacyPage() {
             <li>Delete it, as described above.</li>
             <li>
               Turn off usage records in Profile. The app works the same either way, and we stop
-              recording them from that moment.
+              recording what you do while signed in from that moment.
             </li>
             <li>Withdraw your consent. Doing so may mean we can no longer provide the service.</li>
           </ul>

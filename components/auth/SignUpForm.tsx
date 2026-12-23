@@ -3,6 +3,7 @@
 import { useActionState, useRef, useCallback, useState, type FormEvent } from "react";
 import { register } from "@/actions/auth";
 import Link from "next/link";
+import { getVisit } from "@/lib/events/visit";
 import { COUNTRIES } from "@/lib/countries";
 import PasswordInput from "@/components/auth/PasswordInput";
 
@@ -17,6 +18,7 @@ export default function SignUpForm() {
   const [localError, setLocalError] = useState<string | null>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const confirmRef = useRef<HTMLInputElement>(null);
+  const visitRef = useRef<HTMLInputElement>(null);
 
   const handleSubmit = useCallback((e: FormEvent<HTMLFormElement>) => {
     setLocalError(null);
@@ -28,7 +30,11 @@ export default function SignUpForm() {
       if (passwordRef.current) passwordRef.current.value = "";
       if (confirmRef.current) confirmRef.current.value = "";
       setLocalError("Passwords do not match. Please re-enter.");
+      return;
     }
+
+    // Set here because React clears the field after every attempt.
+    if (visitRef.current) visitRef.current.value = JSON.stringify(getVisit());
   }, []);
 
   const displayError = localError ?? state?.error;
@@ -46,6 +52,8 @@ export default function SignUpForm() {
 
   return (
     <form action={formAction} onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <input ref={visitRef} type="hidden" name="visit" />
+
       <div>
         <label htmlFor="name" className={labelClasses}>
           Name

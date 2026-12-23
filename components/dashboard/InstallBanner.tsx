@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import {
   detectInstallPlatform,
+  isStandalone,
   shouldShowInstallBanner,
   type InstallDismissState,
 } from "@/lib/pwa-install";
@@ -31,10 +32,7 @@ export default function InstallBanner() {
   const [modalOpen, setModalOpen] = useState(false);
 
   useEffect(() => {
-    const isStandalone =
-      window.matchMedia("(display-mode: standalone)").matches ||
-      (navigator as unknown as { standalone?: boolean }).standalone === true;
-    if (isStandalone) return;
+    if (isStandalone()) return;
 
     const platform = detectInstallPlatform(navigator.userAgent);
     if (platform === "other") return;

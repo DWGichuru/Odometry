@@ -28,7 +28,7 @@ const VALID = {
   country: "CA",
 };
 
-type Fields = Partial<Record<keyof typeof VALID, string>>;
+type Fields = Partial<Record<keyof typeof VALID | "visit", string>>;
 
 function web(fields: Fields) {
   const fd = new FormData();
@@ -114,4 +114,38 @@ describe.each([
     expect(text).not.toContain("dana");
     expect(text).not.toContain("Dana");
   });
+});
+
+describe("web sign-up attribution", () => {
+  const visitId = "3f2b8c1e-5a4d-4e6f-8a9b-0c1d2e3f4a5b";
+  const visit = JSON.stringify({ visitId, source: { utmSource: "test", referrerHost: "example.com" } });
+
+  it("puts the visit and its source on created", async () => {
+    await web({ ...VALID, visit });
+    expect(mockTrack).toHaveBeenCalledExactlyOnceWith("sign_up_submitted", {
+      userId: "new-user",
+      visitId,
+      props: { outcome: "created", utmSource: "test", referrerHost: "example.com" },
+    });
+  });
+
+  it.each(CASES)("puts only the visit on %s", async (outcome, fields) => {
+    await web({ ...fields, visit });
+    expect(mockTrack).toHaveBeenCalledExactlyOnceWith("sign_up_submitted", {
+      visitId,
+      props: { outcome },
+    });
+  });
+
+  it.each(["", "{", "null", JSON.stringify({ visitId: "1" }), "x".repeat(5000)])(
+    "still signs up when the visit is bad (%#)",
+    async (bad) => {
+      expect(await web({ ...VALID, visit: bad })).toEqual({ success: true });
+      expect(mockTrack).toHaveBeenCalledExactlyOnceWith("sign_up_submitted", {
+        userId: "new-user",
+        visitId: undefined,
+        props: { outcome: "created" },
+      });
+    },
+  );
 });

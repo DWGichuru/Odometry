@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import CheckoutReturned from "@/components/billing/CheckoutReturned";
 import { PlanCard } from "@/components/billing/PlanCard";
 import { StatusCard, StatusRow } from "@/components/billing/StatusCard";
 import { StatusBadge } from "@/components/billing/StatusBadge";
@@ -22,6 +23,7 @@ export default async function BillingPage() {
   if (!session?.user?.id) {
     return (
       <div className="mx-auto w-full max-w-lg flex-1 p-4">
+        <CheckoutReturned />
         <div className="pt-2 pb-4">
           <h1 className="text-[22px] font-bold tracking-[-0.02em]">Billing</h1>
           <p className="mt-1 text-[14px] text-muted">Manage your Odometry plan.</p>
@@ -75,6 +77,7 @@ export default async function BillingPage() {
 
   return (
     <div className="mx-auto w-full max-w-lg flex-1 p-4">
+      <CheckoutReturned />
       <div className="pt-2 pb-4">
         <h1 className="text-[22px] font-bold tracking-[-0.02em]">Billing</h1>
         <p className="mt-1 text-[14px] text-muted">Manage your Odometry plan.</p>

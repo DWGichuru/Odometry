@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { extractOdometerFromPhoto } from "@/actions/odometer-extract";
 import { startShiftSession, endShiftSession } from "@/actions/shift-session";
 import { getOpenSession } from "@/actions/session";
+import { sendEvent } from "@/lib/events/visit";
 import { kmToMiles, milesToKm } from "@/lib/units";
 
 interface CapturePageProps {
@@ -41,6 +42,7 @@ export default function CapturePage({ searchParams }: CapturePageProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const openedSent = useRef(false);
 
   useEffect(() => {
     searchParams.then((params) => {
@@ -73,6 +75,18 @@ export default function CapturePage({ searchParams }: CapturePageProps) {
       streamRef.current?.getTracks().forEach((t) => t.stop());
     };
   }, []);
+
+  useEffect(() => {
+    if (openedSent.current || (!cameraReady && !cameraError)) return;
+    openedSent.current = true;
+    // `captureType` may still hold its default here, so read the param itself.
+    searchParams.then(({ type }) =>
+      sendEvent("capture_opened", {
+        kind: type === "end" ? "end" : "start",
+        camera: cameraError ? "unavailable" : "ready",
+      }),
+    );
+  }, [cameraReady, cameraError, searchParams]);
 
   useEffect(() => {
     if (state !== "review" || captureType !== "end") return;
@@ -179,12 +193,13 @@ export default function CapturePage({ searchParams }: CapturePageProps) {
   );
 
   const handleRetake = useCallback(() => {
+    sendEvent("capture_retaken", { kind: captureType });
     setState("framing");
     setReviewData(null);
     setThumbnailUrl(null);
     setErrorMessage(null);
     setSessionMeta(null);
-  }, []);
+  }, [captureType]);
 
   const handleConfirm = useCallback(async () => {
     if (!reviewData) return;

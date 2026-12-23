@@ -22,7 +22,7 @@ async function flush(): Promise<void> {
   await Promise.all(pending.splice(0));
 }
 
-/** Values bound into the INSERT, in order: id, name, client, version, userId, subjectId, props. */
+/** Values bound into the INSERT, in order: id, name, client, version, userId, subjectId, visitId, props. */
 function saved(call = 0): unknown[] {
   return mockExecute.mock.calls[call].slice(1);
 }
@@ -61,12 +61,13 @@ describe("track", () => {
 
     const [id, ...rest] = saved();
     expect(id).toMatch(/^[0-9a-f-]{36}$/);
-    expect(rest.slice(0, 6)).toEqual([
+    expect(rest.slice(0, 7)).toEqual([
       "shift_session_cancelled",
       "IOS",
       "1.3.0",
       "u1",
       "s1",
+      null,
       '{"ageBucket":"1_to_4h"}',
     ]);
   });
@@ -74,7 +75,13 @@ describe("track", () => {
   it("stores empty props as an empty object and no user as null", async () => {
     track("app_active", {});
     await flush();
-    expect(saved().slice(2, 7)).toEqual(["WEB", null, null, null, "{}"]);
+    expect(saved().slice(2, 8)).toEqual(["WEB", null, null, null, null, "{}"]);
+  });
+
+  it("writes the visit id when given one", async () => {
+    track("capture_retaken", { visitId: "v1", props: { kind: "end" } });
+    await flush();
+    expect(saved().slice(4, 8)).toEqual([null, null, "v1", '{"kind":"end"}']);
   });
 
   it("checks the opt-out in the same statement, so anonymous events still write", async () => {
@@ -143,6 +150,10 @@ export function typeChecks(): void {
   track("shift_session_ended", { props: { method: "photo" } });
   // @ts-expect-error events with no props take none
   track("checkout_started", { props: { amount: 3.99 } });
+  // @ts-expect-error only a created account carries a source
+  track("sign_up_submitted", { props: { outcome: "error", utmSource: "test" } });
+  // @ts-expect-error only a visit's first page carries a source
+  track("page_view", { props: { route: "/", entry: false, standalone: false, utmSource: "x" } });
   // @ts-expect-error unknown event
   track("page_viewed", {});
 }

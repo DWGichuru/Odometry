@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import BottomNav from "@/components/layout/BottomNav";
 import ConnectionStatus from "@/components/layout/ConnectionStatus";
+import PageViews from "@/components/layout/PageViews";
 import ServiceWorkerRegistration from "@/components/layout/ServiceWorkerRegistration";
 import InstallPromptProvider from "@/components/pwa/InstallPromptProvider";
 import type { ReactNode } from "react";
@@ -19,6 +20,7 @@ export default function AppShell({ children, authenticated }: AppShellProps) {
   return (
     <InstallPromptProvider>
       <ServiceWorkerRegistration />
+      <PageViews />
       <ConnectionStatus />
       <main
         className={`flex-1 pt-[env(safe-area-inset-top,0px)] ${showNav && authenticated ? "pb-[calc(4rem+env(safe-area-inset-bottom,0px))] [body:has(.admin)_&]:pb-0" : ""}`}

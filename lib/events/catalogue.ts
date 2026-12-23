@@ -1,3 +1,4 @@
+import type { RouteName } from "@/lib/events/routes";
 import type { ExtractedShiftFields } from "@/lib/extract-parser";
 
 export type NoProps = Record<string, never>;
@@ -37,13 +38,25 @@ export type SessionCaptureProps =
   | { method: "photo"; corrected: boolean; deltaBucket: DeltaBucket; confidence: Confidence }
   | { method: "typed" | "unknown" };
 
+/** Where a visit came from. Read once, on the visit's first page. */
+export interface VisitSource {
+  referrerHost?: string;
+  utmSource?: string;
+  utmMedium?: string;
+  utmCampaign?: string;
+}
+
+type CaptureKind = "start" | "end";
+
 /**
  * Every event and the props it may carry. Load-bearing: add names and values, never
  * rename or reuse them, because stored rows keep the old ones.
  * Props must never hold names, emails, amounts, readings, distances, times, or URLs.
  */
 export interface EventProps {
-  sign_up_submitted: { outcome: SignUpOutcome };
+  sign_up_submitted:
+    | ({ outcome: "created" } & VisitSource)
+    | { outcome: Exclude<SignUpOutcome, "created"> };
   app_active: NoProps;
   odometer_read:
     | { outcome: "read"; confidence: Confidence; warnings: OdometerWarningCode[] }
@@ -64,6 +77,20 @@ export interface EventProps {
   insight_requested: { outcome: InsightOutcome };
   export_downloaded: { format: "csv" | "pdf"; period: "month" | "year" | "range" };
   checkout_started: NoProps;
+  page_view:
+    | ({ route: RouteName; entry: true; standalone: boolean } & VisitSource)
+    | { route: RouteName; entry: false; standalone: boolean };
+  /** Once per opening of the capture page, when the camera starts or fails. */
+  capture_opened: { kind: CaptureKind; camera: "ready" | "unavailable" };
+  capture_retaken: { kind: CaptureKind };
+  checkout_returned: { result: "success" | "canceled" };
 }
 
 export type EventName = keyof EventProps;
+
+/** The only events `POST /api/events` accepts. */
+export type BrowserEventName =
+  | "page_view"
+  | "capture_opened"
+  | "capture_retaken"
+  | "checkout_returned";
