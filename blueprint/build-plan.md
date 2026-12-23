@@ -61,7 +61,7 @@
 - [ ] 23. **Outside data on the admin dashboard** - bring in the revenue and cost figures only vendors hold (plan: `blueprint/reference/admin-dashboard/02-outside-sources-plan.md`)
   - [x] 23a. Vendor links - a card on `/admin` linking to App Store Connect, Vercel, Resend, Stripe, and OpenAI, saying what to check in each
   - [x] 23b. Daily metrics job and Stripe revenue - a protected daily job, plus real MRR, net revenue, refunds, fees, and checkout abandonment
-  - [ ] 23c. OpenAI billed cost - daily AI spend compared with the app's own usage records from 21c
+  - [ ] 23c. OpenAI billed cost - daily AI spend compared with the app's own usage records from 21c (deferred 2026-12-23 until an OpenAI organization admin key exists; draft spec: `blueprint/reference/admin-dashboard/23c-openai-billed-cost-spec.md`)
   - [ ] 23d. App Store sales - daily downloads, proceeds, and paid subscribers, plus combined Stripe and Apple revenue; build after the first App Store sales
 - [x] 24. **Product event tracking** - privacy-safe usage events for web and iOS (plan: `blueprint/reference/admin-dashboard/01-in-app-tracking-plan.md`)
   - [x] 24a. Server events - sign-ups, photo readings, corrections, sessions, insights, exports, and checkouts, with the privacy policy update, opt-out, and 13-month retention
