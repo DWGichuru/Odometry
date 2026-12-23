@@ -12,7 +12,7 @@ both codebases and the live site on 2026-12-23. It assumes this is the first pub
 
 | Part | What | Blockers |
 | --- | --- | --- |
-| 1 | Backend: fix one billing bug, deploy, check settings | 3 |
+| 1 | Backend: confirm the deploy, check settings | 2 |
 | 2 | iOS app: billing fix, AI permission, privacy manifest | 3 |
 | 3 | App Store Connect: privacy label, subscription, listing | 5 |
 | 4 | Reviewer accounts and notes | 2 |
@@ -23,15 +23,15 @@ both codebases and the live site on 2026-12-23. It assumes this is the first pub
 
 ## 1. Backend
 
-- [ ] **Blocker: fix old Apple transactions cancelling a live subscription.** The server can
-  apply last month's expired transaction after this month's, which marks a paying driver as
-  `canceled`. The cause is still in `lib/services/apple-billing.ts` (`shouldApply` compares
-  signing dates only). Run `/fix` with section 2 of the handover in the iOS repo:
-  `blueprint/reference/api-handover-apple-stale-transactions.md`. It must be live before the
-  new build is.
-- [ ] **Blocker: deploy `main` with feature 24c.** Then open
-  <https://www.odometry.app/privacy#collect> and check that "Usage records" mentions the iOS
-  app's version.
+- [x] **Fix old Apple transactions cancelling a live subscription.** Pushed to `main` on
+  2026-12-23 as `a0ab166`. An earlier billing period no longer overwrites the current one, and
+  a later period is accepted even if Apple signed it earlier. Tested with a mocked database
+  only, so part 5 covers it in Sandbox. Spec: `blueprint/history/fixes/apple-stale-transactions.md`.
+- [ ] **Blocker: confirm that fix is live.** In Vercel, check that the current Production
+  deployment is `a0ab166` or later, then tell the iOS team. It must be live before the new
+  build is.
+- [x] **Deploy `main` with feature 24c.** Confirmed live on 2026-12-23: "Usage records" at
+  <https://www.odometry.app/privacy#collect> mentions the iOS app's version.
 - [ ] **Blocker: check the Apple settings in Vercel** (Settings > Environment Variables,
   Production), and redeploy if you change one:
 
@@ -180,6 +180,8 @@ Use the TestFlight build and a Sandbox Apple Account. No sandbox purchase is rec
   and reinstall the app, then tap Restore Purchases. Let it renew at least once (about every five
   minutes in Sandbox) and confirm access stays. Turn off renewal and confirm access ends.
 - [ ] Buy with the API unreachable, reconnect, and confirm access arrives without paying twice.
+- [ ] Close the app through at least one sandbox renewal while renewal is on, reopen it, and
+  confirm access stays. This checks the old-transactions fix from part 1.
 - [ ] Request a refund and confirm access ends.
 - [ ] Run a full odometer shift, closing the app between the start and end photos.
 - [ ] Refuse the camera, then the OpenAI permission. Manual entry must still work both times.
