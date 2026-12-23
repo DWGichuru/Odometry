@@ -31,7 +31,7 @@ async function verify(signedTransaction: string) {
 
 // Ownership comes only from the verified transaction, never from anything else the client sends.
 function belongsTo(
-  row: AppleBillingRow & { appAccountToken: string; appleOriginalTransactionId: string | null },
+  row: AppleBillingRow & { appAccountToken: string },
   tx: JWSTransactionDecodedPayload,
 ) {
   return (

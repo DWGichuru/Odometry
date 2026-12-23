@@ -225,6 +225,62 @@ describe("POST /api/v1/billing/apple/transactions", () => {
     expect((await res.json()).data.status).toBe("past_due");
   });
 
+  it("keeps the live period when an older transaction syncs after it", async () => {
+    const live = row({
+      provider: "APPLE",
+      status: "active",
+      appleOriginalTransactionId: "otx-1",
+      appleLastEventAt: new Date(SIGNED_AT),
+      currentPeriodEnd: new Date(EXPIRES),
+    });
+    mockFindUnique.mockResolvedValueOnce(row()).mockResolvedValue(live);
+
+    mockVerify.mockResolvedValueOnce(verified());
+    expect((await post()).status).toBe(200);
+    expect(mockUpdateMany).toHaveBeenCalledOnce();
+
+    mockVerify.mockResolvedValueOnce(
+      verified({ expiresDate: Date.now() - 1000, signedDate: SIGNED_AT + 1000 }),
+    );
+    const res = await post();
+
+    expect(res.status).toBe(200);
+    expect(mockUpdateMany).toHaveBeenCalledOnce();
+    expect((await res.json()).data).toMatchObject({
+      status: "active",
+      currentPeriodEnd: new Date(EXPIRES).toISOString(),
+    });
+  });
+
+  it("restores access when the live period syncs after an expired one signed later", async () => {
+    let stored = row({
+      provider: "APPLE",
+      status: "active",
+      appleOriginalTransactionId: "otx-1",
+      currentPeriodEnd: new Date(SIGNED_AT - 86_400_000),
+    });
+    mockFindUnique.mockImplementation(async () => stored);
+    mockUpdateMany.mockImplementation(async ({ data }) => {
+      stored = { ...stored, ...data };
+      return { count: 1 };
+    });
+
+    mockVerify.mockResolvedValueOnce(
+      verified({ expiresDate: SIGNED_AT - 86_400_000, signedDate: SIGNED_AT + 1000 }),
+    );
+    expect((await (await post()).json()).data.status).toBe("canceled");
+
+    mockVerify.mockResolvedValueOnce(verified());
+    const res = await post();
+
+    expect(res.status).toBe(200);
+    expect((await res.json()).data).toMatchObject({
+      hasAccess: true,
+      status: "active",
+      currentPeriodEnd: new Date(EXPIRES).toISOString(),
+    });
+  });
+
   it("returns 400 when signedTransaction is missing", async () => {
     const res = await post({});
 

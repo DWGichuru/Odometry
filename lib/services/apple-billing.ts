@@ -14,18 +14,81 @@ export interface AppleBillingRow {
   status: string;
   stripeSubscriptionId: string | null;
   appleLastEventAt: Date | null;
+  currentPeriodEnd: Date | null;
+  appleOriginalTransactionId: string | null;
 }
 
 interface ApplyContext {
   environment: AppleEnvironment;
-  /** Apple's signedDate for the event, used to drop out-of-order updates. */
+  /** Apple's signedDate for the event, used to drop out-of-order updates within a period. */
   signedAt: Date;
   /** Saved to the subscription history, even when the update is skipped. */
   event: ProviderEvent;
 }
 
+/** True when the update describes an earlier billing period than the stored one. */
+function isSuperseded(row: AppleBillingRow, update: AppleStatusUpdate) {
+  if (row.provider !== "APPLE" || !row.currentPeriodEnd || !update.currentPeriodEnd) {
+    return false;
+  }
+  const sameSubscription = row.appleOriginalTransactionId === update.originalTransactionId;
+  return (
+    update.currentPeriodEnd < row.currentPeriodEnd &&
+    (sameSubscription || !update.takesOwnership)
+  );
+}
+
+/** The inverse of `isSuperseded` as a filter. Nulls are listed because `not` never matches them. */
+function notSuperseded(update: AppleStatusUpdate): Prisma.SubscriptionWhereInput[] {
+  const { currentPeriodEnd, originalTransactionId, takesOwnership } = update;
+  if (!currentPeriodEnd || (takesOwnership && !originalTransactionId)) return [];
+
+  const samePeriodOrLater: Prisma.SubscriptionWhereInput[] = [
+    { currentPeriodEnd: null },
+    { currentPeriodEnd: { lte: currentPeriodEnd } },
+  ];
+  if (!takesOwnership) return [{ OR: samePeriodOrLater }];
+  return [
+    {
+      OR: [
+        ...samePeriodOrLater,
+        { provider: null },
+        { provider: "STRIPE" },
+        { appleOriginalTransactionId: null },
+        { appleOriginalTransactionId: { not: originalTransactionId } },
+      ],
+    },
+  ];
+}
+
+/** True when the update is a later period of the stored subscription, so it's newer whenever it was signed. */
+function isLaterPeriod(row: AppleBillingRow, update: AppleStatusUpdate) {
+  return (
+    row.provider === "APPLE" &&
+    !!row.currentPeriodEnd &&
+    !!update.currentPeriodEnd &&
+    update.currentPeriodEnd > row.currentPeriodEnd &&
+    row.appleOriginalTransactionId === update.originalTransactionId
+  );
+}
+
+/** `isLaterPeriod` as a filter. */
+function laterPeriod(update: AppleStatusUpdate): Prisma.SubscriptionWhereInput[] {
+  const { currentPeriodEnd, originalTransactionId } = update;
+  if (!currentPeriodEnd || !originalTransactionId) return [];
+  return [
+    {
+      provider: "APPLE",
+      appleOriginalTransactionId: originalTransactionId,
+      currentPeriodEnd: { lt: currentPeriodEnd },
+    },
+  ];
+}
+
 function shouldApply(row: AppleBillingRow, update: AppleStatusUpdate, signedAt: Date) {
   if (row.provider !== "APPLE" && !update.takesOwnership) return false;
+  if (isSuperseded(row, update)) return false;
+  if (isLaterPeriod(row, update)) return true;
   return !row.appleLastEventAt || signedAt >= row.appleLastEventAt;
 }
 
@@ -55,7 +118,16 @@ export async function applyAppleUpdate(
       // Re-checked in the write so a concurrent newer event or a Stripe takeover wins.
       where: {
         id: row.id,
-        OR: [{ appleLastEventAt: null }, { appleLastEventAt: { lte: signedAt } }],
+        AND: [
+          {
+            OR: [
+              { appleLastEventAt: null },
+              { appleLastEventAt: { lte: signedAt } },
+              ...laterPeriod(update),
+            ],
+          },
+          ...notSuperseded(update),
+        ],
         ...(update.takesOwnership ? {} : { provider: "APPLE" as const }),
       },
       data: {

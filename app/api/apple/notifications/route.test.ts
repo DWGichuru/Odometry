@@ -138,6 +138,19 @@ describe("POST /api/apple/notifications", () => {
     expect(mockUpdateMany).not.toHaveBeenCalled();
   });
 
+  it("leaves the row active on a REFUND for an earlier period", async () => {
+    mockVerify.mockResolvedValue(verified("REFUND"));
+    mockFindUnique.mockResolvedValueOnce(
+      row({
+        appleOriginalTransactionId: "otx-1",
+        currentPeriodEnd: new Date(EXPIRES + 30 * 86_400_000),
+      }),
+    );
+
+    expect((await post()).status).toBe(200);
+    expect(mockUpdateMany).not.toHaveBeenCalled();
+  });
+
   it("does not let a non-subscribe event write to a Stripe-owned row", async () => {
     mockVerify.mockResolvedValue(verified("EXPIRED"));
     mockFindUnique.mockResolvedValueOnce(row({ provider: "STRIPE" }));
