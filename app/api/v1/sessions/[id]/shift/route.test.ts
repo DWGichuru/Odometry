@@ -64,4 +64,13 @@ describe("POST /api/v1/sessions/{id}/shift", () => {
     expect(res.status).toBe(400);
     expect(createShiftFromSession).not.toHaveBeenCalled();
   });
+
+  it.each([[["amountEarned"]], [null], [undefined], ["junk"]])(
+    "passes correctedFields %j on for the service to check",
+    async (correctedFields) => {
+      const res = await save({ platform: "LYFT", correctedFields });
+      expect(res.status).toBe(201);
+      expect(vi.mocked(createShiftFromSession).mock.calls[0][4]).toEqual(correctedFields);
+    },
+  );
 });

@@ -2,14 +2,20 @@ import AdminPageHead from "@/components/admin/AdminPageHead";
 import AiUseCard, { AI_USE_TITLE } from "@/components/admin/AiUseCard";
 import CardBoundary from "@/components/admin/CardBoundary";
 import { CardSkeleton } from "@/components/admin/CardStates";
+import ClientsCard, { CLIENTS_TITLE } from "@/components/admin/ClientsCard";
 import CurrencyCard, { CURRENCY_TITLE } from "@/components/admin/CurrencyCard";
 import EntryMethodCard, { ENTRY_METHOD_TITLE } from "@/components/admin/EntryMethodCard";
 import ErrorsCard, { ERRORS_TITLE } from "@/components/admin/ErrorsCard";
 import InsightsColumn, { INSIGHTS_TITLE } from "@/components/admin/InsightsColumn";
+import OdometerPhotosCard, { ODOMETER_TITLE } from "@/components/admin/OdometerPhotosCard";
 import PeriodControl from "@/components/admin/PeriodControl";
 import PlatformsCard, { PLATFORMS_TITLE } from "@/components/admin/PlatformsCard";
+import RequestsCard, { REQUESTS_TITLE } from "@/components/admin/RequestsCard";
+import ScreenshotsCard, { SCREENSHOTS_TITLE } from "@/components/admin/ScreenshotsCard";
+import SourcesCard, { SOURCES_TITLE } from "@/components/admin/SourcesCard";
 import ShiftsByMonthCard, { SHIFTS_BY_MONTH_TITLE } from "@/components/admin/ShiftsByMonthCard";
 import ShiftStats, { ShiftStatsSkeleton } from "@/components/admin/ShiftStats";
+import VisitsCard, { VISITS_TITLE } from "@/components/admin/VisitsCard";
 import { parsePeriod } from "@/lib/admin-period";
 import { adminMetadata, requireAdmin } from "@/lib/services/admin-access";
 
@@ -29,7 +35,7 @@ export default async function AdminUsagePage({ searchParams }: AdminUsagePagePro
     <>
       <AdminPageHead
         title="Usage"
-        description="How drivers log shifts, which apps they drive for, and what it all adds up to."
+        description="How people find and use Odometry, how drivers log shifts, and what it all adds up to."
       >
         <PeriodControl path={PATH} selected={period} />
       </AdminPageHead>
@@ -74,6 +80,54 @@ export default async function AdminUsagePage({ searchParams }: AdminUsagePagePro
           route={PATH}
           skeleton={<CardSkeleton title={INSIGHTS_TITLE} height="h-60" />}
           load={() => InsightsColumn({ period })}
+        />
+        <CardBoundary
+          title={VISITS_TITLE}
+          subject="website visits"
+          className="col-span-6 max-[67.5em]:col-span-12"
+          route={PATH}
+          skeleton={<CardSkeleton title={VISITS_TITLE} height="h-60" />}
+          load={() => VisitsCard({ period })}
+        />
+        <CardBoundary
+          title={SOURCES_TITLE}
+          subject="traffic sources"
+          className="col-span-6 max-[67.5em]:col-span-12"
+          route={PATH}
+          skeleton={<CardSkeleton title={SOURCES_TITLE} height="h-60" />}
+          load={() => SourcesCard({ period })}
+        />
+        <CardBoundary
+          title={CLIENTS_TITLE}
+          subject="web and iOS use"
+          className="col-span-6 max-[67.5em]:col-span-12"
+          route={PATH}
+          skeleton={<CardSkeleton title={CLIENTS_TITLE} height="h-60" />}
+          load={() => ClientsCard({ period })}
+        />
+        <CardBoundary
+          title={REQUESTS_TITLE}
+          subject="insight requests and exports"
+          className="col-span-6 max-[67.5em]:col-span-12"
+          route={PATH}
+          skeleton={<CardSkeleton title={REQUESTS_TITLE} height="h-60" />}
+          load={() => RequestsCard({ period })}
+        />
+        <CardBoundary
+          title={ODOMETER_TITLE}
+          subject="odometer photos"
+          className="col-span-6 max-[67.5em]:col-span-12"
+          route={PATH}
+          skeleton={<CardSkeleton title={ODOMETER_TITLE} height="h-90" />}
+          load={() => OdometerPhotosCard({ period })}
+        />
+        <CardBoundary
+          title={SCREENSHOTS_TITLE}
+          subject="screenshot imports"
+          className="col-span-6 max-[67.5em]:col-span-12"
+          route={PATH}
+          skeleton={<CardSkeleton title={SCREENSHOTS_TITLE} height="h-90" />}
+          load={() => ScreenshotsCard({ period })}
         />
         <CardBoundary
           title={CURRENCY_TITLE}

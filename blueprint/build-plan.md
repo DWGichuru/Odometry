@@ -63,8 +63,8 @@
   - [ ] 23b. Daily metrics job and Stripe revenue - a protected daily job, plus real MRR, net revenue, refunds, fees, and checkout abandonment
   - [ ] 23c. OpenAI billed cost - daily AI spend compared with the app's own usage records from 21c
   - [ ] 23d. App Store sales - daily downloads, proceeds, and paid subscribers, plus combined Stripe and Apple revenue; build after the first App Store sales
-- [ ] 24. **Product event tracking** - privacy-safe usage events for web and iOS (plan: `blueprint/reference/admin-dashboard/01-in-app-tracking-plan.md`)
+- [x] 24. **Product event tracking** - privacy-safe usage events for web and iOS (plan: `blueprint/reference/admin-dashboard/01-in-app-tracking-plan.md`)
   - [x] 24a. Server events - sign-ups, photo readings, corrections, sessions, insights, exports, and checkouts, with the privacy policy update, opt-out, and 13-month retention
   - [x] 24b. Web visits and funnels - cookieless page views, traffic source, and sign-up, capture, and checkout drop-off
-  - [ ] 24c. iOS events and usage panels - API support for app version, opens, and corrections, plus admin dashboard panels for the new metrics
+  - [x] 24c. iOS events and usage panels - API support for app version, opens, and corrections, plus admin dashboard panels for the new metrics
 - [ ] 25. **Sentry error monitoring** - capture unhandled web errors and iOS crashes, with personal data scrubbed (plan: `blueprint/reference/admin-dashboard/02-outside-sources-plan.md`)

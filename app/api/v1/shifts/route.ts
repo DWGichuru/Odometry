@@ -2,13 +2,14 @@ import { NextRequest } from 'next/server';
 import { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, handleApiRequest, ApiError, badRequest, readJsonObject } from '@/lib/api-auth';
-import { parseEarningsField } from '@/lib/api-input';
+import { parseEarningsField, parseEntrySource } from '@/lib/api-input';
 import { hasAccess } from '@/lib/subscription';
 import { buildShift, isValid, validateShiftEntry } from '@/lib/shift-entry';
 import type { EarningLineInput, ShiftFormData } from '@/lib/shift-entry';
 import { convertOdometerFieldsToKm } from '@/lib/units';
 import { EntrySource, Platform, type EarningLine } from '@/types/shift';
 import { alertOnFailure } from '@/lib/alert';
+import { sanitizeCorrectedFields } from '@/lib/events/changed-fields';
 import { track } from '@/lib/events/track';
 import { buildShiftListWhere, encodeCursor, parseShiftListQuery } from '@/lib/shift-list-query';
 import { EARNINGS_INCLUDE, writeShiftEarnings } from '@/lib/shift-earnings';
@@ -99,6 +100,7 @@ async function handleCreateShift(req: NextRequest): Promise<{ shiftId: string }>
   const shiftData = body as unknown as ShiftData;
   const clientId = parseClientShiftId(shiftData.id);
   const earnings = parseEarningsField(body);
+  const entrySource = parseEntrySource(body);
 
   // Check subscription access
   const [subscription, user] = await Promise.all([
@@ -144,7 +146,7 @@ async function handleCreateShift(req: NextRequest): Promise<{ shiftId: string }>
   }
 
   // Build shift object
-  const shift = buildShift(formData, userId, EntrySource.MANUAL);
+  const shift = buildShift(formData, userId, entrySource ?? EntrySource.MANUAL);
 
   try {
     const created = await prisma.$transaction(async (tx) => {
@@ -165,10 +167,15 @@ async function handleCreateShift(req: NextRequest): Promise<{ shiftId: string }>
       return row;
     });
 
-    // Until iOS sends entrySource, its screenshot imports arrive as MANUAL, so importUsed is unknown.
+    // App versions that don't send entrySource save screenshot imports as MANUAL, so it's unknown.
+    const importUsed = entrySource === null ? null : entrySource === EntrySource.SCREENSHOT;
     track('shift_saved', {
       userId,
-      props: { entrySource: shift.entrySource, importUsed: null, correctedFields: [] },
+      props: {
+        entrySource: shift.entrySource,
+        importUsed,
+        correctedFields: importUsed ? sanitizeCorrectedFields(body.correctedFields) : [],
+      },
     });
     return { shiftId: created.id };
   } catch (err) {

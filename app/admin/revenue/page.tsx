@@ -2,6 +2,7 @@ import AdminPageHead from "@/components/admin/AdminPageHead";
 import AccountsBySubscriptionCard, { ACCOUNTS_TITLE } from "@/components/admin/AccountsBySubscriptionCard";
 import CardBoundary from "@/components/admin/CardBoundary";
 import { CardSkeleton } from "@/components/admin/CardStates";
+import CheckoutsCard, { CHECKOUTS_TITLE } from "@/components/admin/CheckoutsCard";
 import ChurnCard, { CHURN_TITLE } from "@/components/admin/ChurnCard";
 import GainedLostCard, { GAINED_LOST_TITLE } from "@/components/admin/GainedLostCard";
 import MrrByMonthCard, { MRR_BY_MONTH_TITLE } from "@/components/admin/MrrByMonthCard";
@@ -81,6 +82,14 @@ export default async function AdminRevenuePage({ searchParams }: AdminRevenuePag
           route={PATH}
           skeleton={<CardSkeleton title={CHURN_TITLE} height="h-[260px]" />}
           load={ChurnCard}
+        />
+        <CardBoundary
+          title={CHECKOUTS_TITLE}
+          subject="checkouts"
+          className="col-span-12"
+          route={PATH}
+          skeleton={<CardSkeleton title={CHECKOUTS_TITLE} height="h-60" />}
+          load={() => CheckoutsCard({ period })}
         />
         <CardBoundary
           title={ACCOUNTS_TITLE}

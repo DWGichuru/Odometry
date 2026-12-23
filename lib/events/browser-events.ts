@@ -45,13 +45,26 @@ export function parseSource(value: unknown): VisitSource {
   };
 }
 
+/** Null when a prop is missing or not an allowed value. Extra props are dropped. */
+export function parseCaptureOpened(value: unknown): EventProps["capture_opened"] | null {
+  const { kind, camera } = toRecord(value);
+  if (kind !== "start" && kind !== "end") return null;
+  if (camera !== "ready" && camera !== "unavailable") return null;
+  return { kind, camera };
+}
+
+export function parseCaptureRetaken(value: unknown): EventProps["capture_retaken"] | null {
+  const { kind } = toRecord(value);
+  return kind === "start" || kind === "end" ? { kind } : null;
+}
+
 /** Checks an untrusted request body. Returns null unless it is an event a browser may send. */
 export function parseBrowserEvent(body: unknown): BrowserEvent | null {
   const { name, visitId: rawVisitId, props: rawProps } = toRecord(body);
   const visitId = parseVisitId(rawVisitId);
   if (!visitId) return null;
   const props = toRecord(rawProps);
-  const { kind, camera, result, route, entry, standalone } = props;
+  const { result, route, entry, standalone } = props;
 
   switch (name) {
     case "page_view":
@@ -62,13 +75,14 @@ export function parseBrowserEvent(body: unknown): BrowserEvent | null {
         visitId,
         props: entry ? { route, entry, standalone, ...parseSource(props) } : { route, entry, standalone },
       };
-    case "capture_opened":
-      if (kind !== "start" && kind !== "end") return null;
-      if (camera !== "ready" && camera !== "unavailable") return null;
-      return { name, visitId, props: { kind, camera } };
-    case "capture_retaken":
-      if (kind !== "start" && kind !== "end") return null;
-      return { name, visitId, props: { kind } };
+    case "capture_opened": {
+      const opened = parseCaptureOpened(props);
+      return opened && { name, visitId, props: opened };
+    }
+    case "capture_retaken": {
+      const retaken = parseCaptureRetaken(props);
+      return retaken && { name, visitId, props: retaken };
+    }
     case "checkout_returned":
       if (result !== "success" && result !== "canceled") return null;
       return { name, visitId, props: { result } };

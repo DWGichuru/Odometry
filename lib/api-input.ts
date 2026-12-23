@@ -2,7 +2,7 @@ import { badRequest } from "@/lib/api-auth";
 import type { SessionShiftFields } from "@/lib/services/shift-session";
 import { validateEarningLines } from "@/lib/shift-earnings";
 import { DATE_PATTERN, isCalendarDate, isValidTimeZone } from "@/lib/shift-time";
-import { Platform, type EarningLine } from "@/types/shift";
+import { EntrySource, Platform, type EarningLine } from "@/types/shift";
 
 export function requireNumber(body: Record<string, unknown>, key: string): number {
   const value = body[key];
@@ -50,6 +50,18 @@ function optionalPlatform(value: unknown, key = "platform"): Platform | null {
     throw badRequest(`${key} must be one of ${Object.values(Platform).join(", ")}`);
   }
   return value as Platform;
+}
+
+/** Null for clients that don't say. Odometer shifts are saved from their session instead. */
+export function parseEntrySource(
+  body: Record<string, unknown>,
+): EntrySource.MANUAL | EntrySource.SCREENSHOT | null {
+  const value = body.entrySource;
+  if (value === undefined || value === null) return null;
+  if (value !== EntrySource.MANUAL && value !== EntrySource.SCREENSHOT) {
+    throw badRequest("entrySource must be MANUAL or SCREENSHOT");
+  }
+  return value;
 }
 
 const LEGACY_EARNING_KEYS = ["platform", "amountEarned", "tripsCompleted"] as const;

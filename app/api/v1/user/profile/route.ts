@@ -12,28 +12,33 @@ interface UserProfile {
   image: string | null;
   currency: string;
   distanceUnit: string;
+  usageTracking: boolean;
 }
 
 interface UpdateProfileRequest {
   name?: unknown;
   currency?: unknown;
   distanceUnit?: unknown;
+  usageTracking?: unknown;
 }
+
+const PROFILE_SELECT = {
+  id: true,
+  name: true,
+  email: true,
+  emailVerified: true,
+  image: true,
+  currency: true,
+  distanceUnit: true,
+  usageTracking: true,
+} as const;
 
 async function handleGetProfile(req: NextRequest): Promise<UserProfile> {
   const userId = await requireAuth(req);
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      emailVerified: true,
-      image: true,
-      currency: true,
-      distanceUnit: true,
-    },
+    select: PROFILE_SELECT,
   });
 
   if (!user) {
@@ -49,7 +54,7 @@ async function handleGetProfile(req: NextRequest): Promise<UserProfile> {
 async function handleUpdateProfile(req: NextRequest): Promise<UserProfile> {
   const userId = await requireAuth(req);
   const body = await readJsonObject(req);
-  const { name, currency, distanceUnit } = body as UpdateProfileRequest;
+  const { name, currency, distanceUnit, usageTracking } = body as UpdateProfileRequest;
 
   if (name !== undefined && name !== null && typeof name !== 'string') {
     throw badRequest('Name must be a string');
@@ -60,25 +65,26 @@ async function handleUpdateProfile(req: NextRequest): Promise<UserProfile> {
   if (distanceUnit !== undefined && distanceUnit !== 'KM' && distanceUnit !== 'MI') {
     throw badRequest('Unsupported distance unit');
   }
+  if (usageTracking !== undefined && typeof usageTracking !== 'boolean') {
+    throw badRequest('usageTracking must be true or false');
+  }
 
   try {
-    const updateData: { name?: string | null; currency?: string; distanceUnit?: 'KM' | 'MI' } = {};
+    const updateData: {
+      name?: string | null;
+      currency?: string;
+      distanceUnit?: 'KM' | 'MI';
+      usageTracking?: boolean;
+    } = {};
     if (name !== undefined) updateData.name = name?.trim() || null;
     if (currency !== undefined) updateData.currency = currency;
     if (distanceUnit !== undefined) updateData.distanceUnit = distanceUnit;
+    if (usageTracking !== undefined) updateData.usageTracking = usageTracking;
 
     const user = await prisma.user.update({
       where: { id: userId },
       data: updateData,
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        emailVerified: true,
-        image: true,
-        currency: true,
-        distanceUnit: true,
-      },
+      select: PROFILE_SELECT,
     });
 
     return {

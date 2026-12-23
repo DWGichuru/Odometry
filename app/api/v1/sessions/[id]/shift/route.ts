@@ -7,7 +7,8 @@ import { createShiftFromSession, sessionInputFromLegacy } from "@/lib/services/s
  * Saves a COMPLETED session as a Shift. Times and odometer come from the session;
  * the body supplies the reviewed `{ date?, earnings[] }` (or the legacy single-platform
  * `{ platform?, amountEarned?, tripsCompleted? }`) plus the device's `timeZone`, used to
- * store the session times as wall-clock time.
+ * store the session times as wall-clock time. Optional `correctedFields` names the screenshot
+ * fields the driver changed, or is null when no screenshot was used.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   return handleApiRequest(async () => {
@@ -17,7 +18,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const earnings = parseEarningsField(body);
     const fields = parseSessionShiftFields(body);
     const input = earnings ? { date: fields.date, lines: earnings } : sessionInputFromLegacy(fields);
-    const { shiftId } = unwrap(await createShiftFromSession(userId, id, input, requireTimeZone(body)));
+    const { shiftId } = unwrap(
+      await createShiftFromSession(userId, id, input, requireTimeZone(body), body.correctedFields),
+    );
     return { shiftId };
   }, 201);
 }

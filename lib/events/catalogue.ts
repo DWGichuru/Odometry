@@ -58,6 +58,8 @@ export interface EventProps {
     | ({ outcome: "created" } & VisitSource)
     | { outcome: Exclude<SignUpOutcome, "created"> };
   app_active: NoProps;
+  /** iOS only: the app came to the foreground. */
+  app_opened: NoProps;
   odometer_read:
     | { outcome: "read"; confidence: Confidence; warnings: OdometerWarningCode[] }
     | { outcome: "unreadable" | "implausible" | "unavailable" };
@@ -94,3 +96,6 @@ export type BrowserEventName =
   | "capture_opened"
   | "capture_retaken"
   | "checkout_returned";
+
+/** The only events `POST /api/v1/events` accepts. */
+export type AppEventName = "app_opened" | "capture_opened" | "capture_retaken";

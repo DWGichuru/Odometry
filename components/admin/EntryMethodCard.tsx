@@ -73,8 +73,8 @@ export default async function EntryMethodCard({ period }: { period: Period }) {
         </div>
       )}
       <p className="mt-auto max-w-[75ch] pt-4 text-[13px] text-muted">
-        Odometer includes readings the driver typed. iOS screenshot imports count as manual, so
-        screenshots read low.
+        Odometer includes readings the driver typed. Screenshots imported on iOS versions
+        before 1.4 count as manual, so screenshots can read low.
       </p>
     </AdminCard>
   );

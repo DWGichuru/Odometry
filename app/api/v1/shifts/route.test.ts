@@ -367,6 +367,46 @@ describe("POST /api/v1/shifts - shift_saved event", () => {
     });
   });
 
+  it("stores a screenshot import and the names of its corrected fields", async () => {
+    const res = await post({
+      ...validBody,
+      entrySource: "SCREENSHOT",
+      correctedFields: ["amountEarned", "password", "amountEarned"],
+    });
+    expect(res.status).toBe(201);
+    expect(mockPrisma.shift.create.mock.calls[0][0].data.entrySource).toBe("SCREENSHOT");
+    expect(mockTrack.mock.calls[0][1].props).toEqual({
+      entrySource: "SCREENSHOT",
+      importUsed: true,
+      correctedFields: ["amountEarned"],
+    });
+  });
+
+  it.each([undefined, null, "amountEarned", { 0: "date" }, 7])(
+    "saves the import when correctedFields is %j",
+    async (correctedFields) => {
+      const res = await post({ ...validBody, entrySource: "SCREENSHOT", correctedFields });
+      expect(res.status).toBe(201);
+      expect(mockTrack.mock.calls[0][1].props.correctedFields).toEqual([]);
+    },
+  );
+
+  it("records that no screenshot was used when the app says MANUAL", async () => {
+    await post({ ...validBody, entrySource: "MANUAL", correctedFields: ["date"] });
+    expect(mockTrack.mock.calls[0][1].props).toEqual({
+      entrySource: "MANUAL",
+      importUsed: false,
+      correctedFields: [],
+    });
+  });
+
+  it.each(["ODOMETER", "screenshot", 1])("returns 400 for entrySource %j", async (entrySource) => {
+    const res = await post({ ...validBody, entrySource });
+    expect(res.status).toBe(400);
+    expect(mockPrisma.shift.create).not.toHaveBeenCalled();
+    expect(mockTrack).not.toHaveBeenCalled();
+  });
+
   it("records nothing for a retried save of an existing shift", async () => {
     await post({ ...validBody, id: SHIFT_ID });
     await post({ ...validBody, id: SHIFT_ID });

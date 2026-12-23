@@ -151,7 +151,7 @@ export default function PrivacyPage() {
           </p>
           <p>
             <strong className="text-foreground">Usage records.</strong>{" "}We record whether you use
-            the website or the iOS app, when the iOS app opens, which pages of the website are
+            the website or the iOS app, the iOS app&rsquo;s version and when it opens, which pages of the website are
             opened, whether the website is installed as an app, whether the camera starts, and the
             result of actions such as signing up, reading a photo or screenshot, starting or ending a shift, saving a shift,
             asking for insights, exporting, or starting a checkout. We also record whether you
