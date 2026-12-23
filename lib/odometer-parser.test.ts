@@ -219,7 +219,28 @@ describe("checkOdometerPlausibility", () => {
     it("accepts a reading that is 0.1 mile higher and returns it unrounded", () => {
       const km = milesToKm(10_001.1);
       const result = checkOdometerPlausibility(km, toSaved(milesToKm(10_001)));
-      expect(result).toEqual({ valid: true, reading: km, confidence: "high", warnings: [] });
+      expect(result).toEqual({ valid: true, reading: km, confidence: "high", warnings: [], codes: [] });
     });
+  });
+});
+
+describe("checkOdometerPlausibility codes", () => {
+  it("gives one stable code per warning on a valid reading", () => {
+    expect(checkOdometerPlausibility(50000, 48219).codes).toEqual([]);
+    expect(checkOdometerPlausibility(523, null).codes).toEqual(["trip_meter"]);
+    expect(checkOdometerPlausibility(9_999_999, null).codes).toEqual(["too_high"]);
+    expect(checkOdometerPlausibility(40000, 48219).codes).toEqual(["below_last"]);
+    expect(checkOdometerPlausibility(500, 1000).codes).toEqual(["trip_meter", "below_last"]);
+  });
+
+  it("keeps codes and display warnings the same length", () => {
+    for (const [reading, last] of [[523, null], [9_999_999, null], [40000, 48219], [500, 1000]] as const) {
+      const result = checkOdometerPlausibility(reading, last);
+      expect(result.codes).toHaveLength(result.warnings.length);
+    }
+  });
+
+  it("gives no codes for an invalid reading", () => {
+    expect(checkOdometerPlausibility(0, null)).toMatchObject({ valid: false, codes: [] });
   });
 });

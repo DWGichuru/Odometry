@@ -6,6 +6,7 @@ import { formatMoney } from "@/lib/currency";
 import { formatDistance, KM_PER_MILE } from "@/lib/units";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { alertOnFailure } from "@/lib/alert";
+import { track } from "@/lib/events/track";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,12 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    return await buildPdfResponse(ctx);
+    const response = await buildPdfResponse(ctx);
+    track("export_downloaded", {
+      userId: session.user.id,
+      props: { format: "pdf", period: ctx.period.kind },
+    });
+    return response;
   } catch (err) {
     await alertOnFailure("PDF export failed", err);
     return NextResponse.json({ error: "Could not generate PDF." }, { status: 500 });

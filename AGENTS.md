@@ -59,6 +59,7 @@ Required for Vercel production deployment (set in Settings > Environment Variabl
 | `APPLE_APP_ID` | Numeric App Apple ID (App Store Connect > App Information), required to verify Production notifications |
 | `APPLE_PRODUCT_ID` | The monthly Pro product ID; App Store notifications for other products are ignored |
 | `ADMIN_EMAILS` | Comma-separated emails of verified accounts allowed to open `/admin`. If unset, nobody can. |
+| `EVENTS_ENABLED` | Set to `true` to record product usage events in `AppEvent`; anything else records nothing, so it is also the kill switch. Set it in the Production environment only, and only once the updated privacy policy is live and the App Store privacy label declares usage data. |
 | `CRON_SECRET` | Authenticates the daily `/api/cron/metrics` job that Vercel Cron runs (at least 16 letters and numbers). If unset, the job returns 401 and no snapshot is saved. |
 
 Third-party dashboard URLs to update with the production domain:

@@ -84,6 +84,11 @@ enum AiCallOutcome {
   UPSTREAM_ERROR
 }
 
+enum EventClient {
+  WEB
+  IOS
+}
+
 model User {
   id            String       @id @default(cuid())
   name          String?
@@ -92,6 +97,8 @@ model User {
   image         String?
   currency      String       @default("USD")
   distanceUnit  DistanceUnit @default(MI)
+  /// Opt-out switch for AppEvent rows; checked when each event is written.
+  usageTracking Boolean      @default(true)
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
 
@@ -103,6 +110,7 @@ model User {
   accounts     Account[]
   sessions     Session[]
   passwordResetTokens PasswordResetToken[]
+  appEvents    AppEvent[]
 }
 
 model Credential {
@@ -320,4 +328,26 @@ model ErrorCount {
   count   Int      @default(1)
 
   @@id([day, context, name, code])
+}
+
+/// Append-only product events. Never store names, emails, amounts, readings, times, or URLs in props.
+model AppEvent {
+  /// Random, because a cuid contains the time it was created.
+  id            String      @id @default(uuid())
+  name          String
+  client        EventClient
+  clientVersion String?
+  userId        String?
+  visitId       String?
+  /// A ShiftSession id. No relation: the session is deleted when its shift is saved.
+  subjectId     String?
+  props         Json        @default("{}")
+  createdAt     DateTime    @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([name, createdAt])
+  @@index([userId, createdAt])
+  @@index([visitId])
+  @@index([createdAt])
 }

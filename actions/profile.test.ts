@@ -15,7 +15,11 @@ vi.mock("@/auth", () => ({
 }));
 
 import { auth } from "@/auth";
-import { getProfilePreferences, updateProfilePreferences } from "@/actions/profile";
+import {
+  getProfilePreferences,
+  updateProfilePreferences,
+  updateUsageTracking,
+} from "@/actions/profile";
 
 function mockAuth(userId: string | null) {
   vi.mocked(auth).mockResolvedValue(userId ? { user: { id: userId } } : null);
@@ -88,6 +92,34 @@ describe("updateProfilePreferences", () => {
     expect(mockPrisma.user.update).toHaveBeenCalledWith({
       where: { id: "user-1" },
       data: { currency: "EUR", distanceUnit: "KM" },
+    });
+  });
+});
+
+describe("updateUsageTracking", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockPrisma.user.update.mockResolvedValue({});
+  });
+
+  it("requires sign-in", async () => {
+    mockAuth(null);
+    expect(await updateUsageTracking(false)).toEqual({ error: "You must be signed in." });
+    expect(mockPrisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it.each(["false", 0, null, undefined, {}])("rejects a non-boolean: %j", async (value) => {
+    mockAuth("user-1");
+    expect(await updateUsageTracking(value)).toHaveProperty("error");
+    expect(mockPrisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])("saves %s for the signed-in driver only", async (value) => {
+    mockAuth("user-1");
+    expect(await updateUsageTracking(value)).toEqual({ success: true });
+    expect(mockPrisma.user.update).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      data: { usageTracking: value },
     });
   });
 });

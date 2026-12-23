@@ -7,6 +7,7 @@ import {
   customerExists,
 } from "@/lib/stripe";
 import { alertOnFailure } from "@/lib/alert";
+import { track } from "@/lib/events/track";
 import { fail, type ServiceFailure } from "@/lib/services/result";
 
 const BILLING_UNAVAILABLE = "Could not open billing. Try again.";
@@ -76,6 +77,7 @@ export async function createCheckoutUrl(
     return fail("UPSTREAM_ERROR", BILLING_UNAVAILABLE);
   }
 
+  track("checkout_started", { userId: user.id });
   return { success: true, data: { url: checkoutUrl } };
 }
 

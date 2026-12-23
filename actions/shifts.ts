@@ -13,6 +13,8 @@ import type { ShiftFormData } from "@/lib/shift-entry";
 import { convertOdometerFieldsToKm } from "@/lib/units";
 import { EntrySource } from "@/types/shift";
 import { alertOnFailure } from "@/lib/alert";
+import { sanitizeCorrectedFields } from "@/lib/events/changed-fields";
+import { track } from "@/lib/events/track";
 import { writeShiftEarnings } from "@/lib/shift-earnings";
 
 async function checkAccess(): Promise<
@@ -45,6 +47,8 @@ export async function createShift(
   _prevState: { error?: string; success?: boolean } | undefined,
   formData: FormData,
   entrySource: EntrySource = EntrySource.MANUAL,
+  // Names of screenshot fields the driver changed, for usage stats only. Untrusted.
+  correctedFields?: unknown,
 ): Promise<{ error?: string; success?: boolean }> {
   const access = await checkAccess();
   if ("error" in access) return access;
@@ -96,6 +100,15 @@ export async function createShift(
     throw err;
   }
 
+  const importUsed = shift.entrySource === EntrySource.SCREENSHOT;
+  track("shift_saved", {
+    userId,
+    props: {
+      entrySource: shift.entrySource,
+      importUsed,
+      correctedFields: importUsed ? sanitizeCorrectedFields(correctedFields) : [],
+    },
+  });
   return { success: true };
 }
 

@@ -3,6 +3,7 @@ import { PLATFORM_LABELS, platformsLabel } from "./platform";
 import { Platform } from "@/types/shift";
 
 export interface ResolvedPeriod {
+  kind: "month" | "year" | "range";
   start: Date;
   end: Date;
   label: string;
@@ -91,7 +92,7 @@ export function resolveExportPeriod(
     );
     const suffix = `${year}-${String(month).padStart(2, "0")}`;
 
-    return { start, end, label, filenameSuffix: suffix };
+    return { kind: "month", start, end, label, filenameSuffix: suffix };
   }
 
   if (period === "year") {
@@ -103,6 +104,7 @@ export function resolveExportPeriod(
     const end = new Date(Date.UTC(year, 12, 0, 23, 59, 59, 999));
 
     return {
+      kind: "year",
       start,
       end,
       label: String(year),
@@ -149,7 +151,7 @@ export function resolveExportPeriod(
     const label = `${fmt(start)} - ${fmt(end)}`;
     const suffix = `${startMatch[1]}-${startMatch[2]}-${startMatch[3]}_to_${endMatch[1]}-${endMatch[2]}-${endMatch[3]}`;
 
-    return { start, end, label, filenameSuffix: suffix };
+    return { kind: "range", start, end, label, filenameSuffix: suffix };
   }
 
   if (!period) return { error: "Period type is required." };

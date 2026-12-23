@@ -7,6 +7,13 @@ import { sendVerificationEmail } from "@/actions/verify-email";
 import { alertOnFailure } from "@/lib/alert";
 import { getCountryPreset } from "@/lib/countries";
 import { createAccount } from "@/lib/services/account";
+import type { SignUpOutcome } from "@/lib/events/catalogue";
+import { track } from "@/lib/events/track";
+
+/** Only `created` links the event to an account; a taken email never names its owner. */
+function submitted(outcome: SignUpOutcome, userId?: string): void {
+  track("sign_up_submitted", { userId, props: { outcome } });
+}
 
 export async function register(
   _prevState: { error?: string; success?: boolean },
@@ -18,42 +25,55 @@ export async function register(
   const confirm = formData.get("confirm") as string | null;
 
   if (!name) {
+    submitted("missing_field");
     return { error: "Name is required." };
   }
   if (!email) {
+    submitted("missing_field");
     return { error: "Email is required." };
   }
   if (!password) {
+    submitted("missing_field");
     return { error: "Password is required." };
   }
   if (password.length < 8) {
+    submitted("weak_password");
     return { error: "Password must be at least 8 characters." };
   }
   if (password !== confirm) {
+    submitted("password_mismatch");
     return { error: "Passwords do not match." };
   }
 
   const countryCode = (formData.get("country") as string | null) ?? ""
   const preset = getCountryPreset(countryCode)
   if (!preset) {
+    submitted("invalid_country");
     return { error: "Please select a country" }
   }
 
 
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
+    submitted("email_exists");
     return { error: "An account with this email already exists." };
   }
 
-  const hashedPassword = await bcrypt.hash(password, 10);
-
-  const user = await createAccount({
-    name,
-    email,
-    hashedPassword,
-    currency: preset.currency,
-    distanceUnit: preset.distanceUnit,
-  });
+  let user;
+  try {
+    const hashedPassword = await bcrypt.hash(password, 10);
+    user = await createAccount({
+      name,
+      email,
+      hashedPassword,
+      currency: preset.currency,
+      distanceUnit: preset.distanceUnit,
+    });
+  } catch (err) {
+    submitted("error");
+    throw err;
+  }
+  submitted("created", user.id);
 
   try {
     const customer = await getStripe().customers.create({ email, name });

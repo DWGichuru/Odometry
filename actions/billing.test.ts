@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockPrisma } = vi.hoisted(() => ({
+const { mockPrisma, mockTrack } = vi.hoisted(() => ({
+  mockTrack: vi.fn(),
   mockPrisma: {
     subscription: { findUnique: vi.fn(), update: vi.fn() },
   },
@@ -23,6 +24,8 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/alert", () => ({
   alertOnFailure: vi.fn(),
 }));
+
+vi.mock("@/lib/events/track", () => ({ track: mockTrack }));
 
 vi.mock("@/lib/stripe", async (importOriginal) => ({
   ActiveSubscriptionError: (await importOriginal<typeof import("@/lib/stripe")>())
@@ -305,5 +308,40 @@ describe("App Store-backed subscriptions", () => {
       success: true,
       data: { url: "https://billing.stripe.com/portal_1" },
     });
+  });
+});
+
+describe("checkout_started event", () => {
+  const user = { id: "user-1", email: "driver@example.com", name: "Driver" };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(customerExists).mockResolvedValue(true);
+    vi.mocked(mockPrisma.subscription.findUnique).mockResolvedValue({
+      stripeCustomerId: "cus_1",
+      stripeSubscriptionId: null,
+      status: "trialing",
+      provider: null,
+    });
+  });
+
+  it("records one checkout_started with no props when a checkout URL is created", async () => {
+    vi.mocked(createCheckoutSession).mockResolvedValue({ url: "https://checkout.stripe.com/s" } as never);
+    await createCheckoutUrl(user);
+    expect(mockTrack).toHaveBeenCalledTimes(1);
+    expect(mockTrack).toHaveBeenCalledWith("checkout_started", { userId: "user-1" });
+  });
+
+  it.each([
+    ["Stripe throws", () => vi.mocked(createCheckoutSession).mockRejectedValue(new Error("down"))],
+    ["Stripe returns no URL", () => vi.mocked(createCheckoutSession).mockResolvedValue({ url: null } as never)],
+    [
+      "already subscribed",
+      () => vi.mocked(createCheckoutSession).mockRejectedValue(new ActiveSubscriptionError()),
+    ],
+  ])("records nothing when %s", async (_case, arrange) => {
+    arrange();
+    await createCheckoutUrl(user);
+    expect(mockTrack).not.toHaveBeenCalled();
   });
 });

@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-const { mockPrisma } = vi.hoisted(() => ({
+const { mockPrisma, mockTrack } = vi.hoisted(() => ({
+  mockTrack: vi.fn(),
   mockPrisma: {
     subscription: { findUnique: vi.fn() },
     user: { findUnique: vi.fn() },
@@ -23,6 +24,8 @@ vi.mock("@/lib/api-auth", async (importOriginal) => ({
 vi.mock("@/lib/alert", () => ({
   alertOnFailure: vi.fn(),
 }));
+
+vi.mock("@/lib/events/track", () => ({ track: mockTrack }));
 
 import { GET, POST } from "@/app/api/v1/shifts/route";
 import { Prisma } from "@/generated/prisma/client";
@@ -351,5 +354,41 @@ describe("GET /api/v1/shifts - pagination and filters", () => {
     expect(res.status).toBe(403);
     expect(await res.json()).toMatchObject({ code: "SUBSCRIPTION_REQUIRED" });
     expect(mockPrisma.shift.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/v1/shifts - shift_saved event", () => {
+  it("records one event for a new shift, with importUsed unknown", async () => {
+    await post(validBody);
+    expect(mockTrack).toHaveBeenCalledOnce();
+    expect(mockTrack).toHaveBeenCalledWith("shift_saved", {
+      userId: "user-1",
+      props: { entrySource: "MANUAL", importUsed: null, correctedFields: [] },
+    });
+  });
+
+  it("records nothing for a retried save of an existing shift", async () => {
+    await post({ ...validBody, id: SHIFT_ID });
+    await post({ ...validBody, id: SHIFT_ID });
+    expect(mockTrack).toHaveBeenCalledOnce();
+  });
+
+  it("records nothing when a racing duplicate lands in the P2002 branch", async () => {
+    vi.mocked(mockPrisma.shift.create).mockImplementationOnce(async () => {
+      rows.set(SHIFT_ID, { id: SHIFT_ID, userId: "user-1" });
+      throw new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+        code: "P2002",
+        clientVersion: "test",
+      });
+    });
+    expect((await post({ ...validBody, id: SHIFT_ID })).status).toBe(201);
+    expect(mockTrack).not.toHaveBeenCalled();
+  });
+
+  it("records nothing for an invalid body or another driver's id", async () => {
+    await post({ ...validBody, endOdometer: 10 });
+    rows.set(SHIFT_ID, { id: SHIFT_ID, userId: "someone-else" });
+    await post({ ...validBody, id: SHIFT_ID });
+    expect(mockTrack).not.toHaveBeenCalled();
   });
 });

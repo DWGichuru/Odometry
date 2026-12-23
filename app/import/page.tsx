@@ -11,11 +11,13 @@ import { currencySymbol } from "@/lib/currency";
 import {
   isValid,
   mergeExtractedLine,
+  toEarningLines,
   validateEarningLineInputs,
   type EarningLineInput,
   type ShiftEntryErrors,
 } from "@/lib/shift-entry";
 import EarningLinesEditor from "@/components/shifts/EarningLinesEditor";
+import { addScreenshotRead, changedFields, type ScreenshotRead } from "@/lib/events/changed-fields";
 import { inputClasses, labelClasses } from "@/components/shifts/form-classes";
 
 type Step = "input" | "loading" | "review";
@@ -44,6 +46,7 @@ export default function ImportPage() {
   const [startOdo, setStartOdo] = useState("");
   const [endOdo, setEndOdo] = useState("");
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [aiRead, setAiRead] = useState<ScreenshotRead | null>(null);
   const [currency, setCurrency] = useState("USD");
   const [distanceUnit, setDistanceUnit] = useState<"KM" | "MI">("MI");
 
@@ -98,6 +101,7 @@ export default function ImportPage() {
     }
 
     const fields = result.data;
+    setAiRead((current) => addScreenshotRead(current, fields));
     setLines((current) => mergeExtractedLine(current, fields));
     setLineErrors({});
     setReviewData((current) => ({
@@ -113,6 +117,7 @@ export default function ImportPage() {
   }
 
   function startOver() {
+    setAiRead(null);
     setLines([]);
     setLineErrors({});
     setReviewData(EMPTY_TIMES);
@@ -148,7 +153,14 @@ export default function ImportPage() {
     fd.set("distance", "");
     fd.set("endOdometer", endOdo);
 
-    const result = await createShift(undefined, fd, EntrySource.SCREENSHOT);
+    const corrected = aiRead
+      ? changedFields(aiRead, {
+          ...reviewData,
+          endOdometer: endOdo === "" ? null : Number(endOdo),
+          lines: toEarningLines(lines),
+        })
+      : [];
+    const result = await createShift(undefined, fd, EntrySource.SCREENSHOT, corrected);
     if (result.error) {
       setSaveError(result.error);
       return;

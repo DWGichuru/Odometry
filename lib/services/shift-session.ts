@@ -1,6 +1,11 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { alertOnFailure } from "@/lib/alert";
+import { ageBucket } from "@/lib/events/buckets";
+import type { SessionCaptureProps } from "@/lib/events/catalogue";
+import { compareCapture } from "@/lib/events/corrections";
+import { screenshotUse } from "@/lib/events/changed-fields";
+import { eventsEnabled, track } from "@/lib/events/track";
 import { requireSubscription } from "@/lib/services/access";
 import { fail, type ServiceFailure } from "@/lib/services/result";
 import { isValidTimeZone, toFloatingTime } from "@/lib/shift-time";
@@ -45,6 +50,24 @@ function toShiftSession(row: SessionRow): ShiftSession {
   };
 }
 
+/** Never throws: a bad capture or a failed lookup only loses the correction detail. */
+async function captureProps(
+  userId: string,
+  capture: unknown,
+  confirmedKm: number,
+): Promise<SessionCaptureProps> {
+  if (capture === undefined || !eventsEnabled()) return { method: "unknown" };
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { distanceUnit: true },
+    });
+    return compareCapture(capture, confirmedKm, user?.distanceUnit ?? "MI");
+  } catch {
+    return { method: "unknown" };
+  }
+}
+
 export async function getOpenSession(userId: string): Promise<ShiftSession | null> {
   const open = await prisma.shiftSession.findFirst({
     where: { userId, status: "OPEN" },
@@ -63,6 +86,7 @@ export async function getCompletedSession(userId: string): Promise<ShiftSession 
 export async function startShiftSession(
   userId: string,
   startOdometer: number,
+  capture?: unknown,
 ): Promise<{ success: true; data: ShiftSession } | ServiceFailure> {
   const denied = await requireSubscription(userId);
   if (denied) return denied;
@@ -73,10 +97,11 @@ export async function startShiftSession(
 
   const rounded = Math.round(startOdometer * 100) / 100;
 
+  let result: { success: true; data: ShiftSession } | ServiceFailure;
   try {
     // Prisma can't express a partial unique index, so a per-driver advisory lock
     // serializes concurrent starts: the second waits, then sees the first's row.
-    return await prisma.$transaction(async (tx) => {
+    result = await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"shift-session:" + userId}))`;
 
       const existing = await tx.shiftSession.findFirst({
@@ -99,11 +124,21 @@ export async function startShiftSession(
     await alertOnFailure("Failed to start shift session", err);
     throw err;
   }
+
+  if ("success" in result) {
+    track("shift_session_started", {
+      userId,
+      subjectId: result.data.id,
+      props: await captureProps(userId, capture, rounded),
+    });
+  }
+  return result;
 }
 
 export async function endShiftSession(
   userId: string,
   endOdometer: number,
+  capture?: unknown,
 ): Promise<{ success: true; data: EndSessionData } | ServiceFailure> {
   const denied = await requireSubscription(userId);
   if (denied) return denied;
@@ -136,6 +171,11 @@ export async function endShiftSession(
     await alertOnFailure("Failed to end shift session", err);
     throw err;
   }
+  track("shift_session_ended", {
+    userId,
+    subjectId: session.id,
+    props: await captureProps(userId, capture, rounded),
+  });
 
   return {
     success: true,
@@ -172,6 +212,11 @@ export async function cancelShiftSession(
     await alertOnFailure("Failed to cancel shift session", err);
     throw err;
   }
+  track("shift_session_cancelled", {
+    userId,
+    subjectId: session.id,
+    props: { ageBucket: ageBucket(session.startedAt, new Date()) },
+  });
 
   return { success: true };
 }
@@ -194,7 +239,10 @@ export async function discardShiftSession(
     await alertOnFailure("Failed to discard shift session", err);
     throw err;
   }
-  if (discarded.count === 1) return { success: true };
+  if (discarded.count === 1) {
+    track("shift_session_discarded", { userId, subjectId: sessionId });
+    return { success: true };
+  }
 
   const s = await prisma.shiftSession.findUnique({
     where: { id: sessionId },
@@ -236,6 +284,8 @@ export async function createShiftFromSession(
   sessionId: string,
   input: SessionShiftInput,
   timeZone: string,
+  /** Changed screenshot field names, null when no screenshot was used. Untrusted. */
+  screenshot?: unknown,
 ): Promise<{ success: true; shiftId: string } | ServiceFailure> {
   const denied = await requireSubscription(userId);
   if (denied) return denied;
@@ -299,5 +349,10 @@ export async function createShiftFromSession(
   if (!shift) {
     return fail("CONFLICT", "This shift has already been saved.");
   }
+  track("shift_saved", {
+    userId,
+    subjectId: sessionId,
+    props: { entrySource: EntrySource.ODOMETER, ...screenshotUse(screenshot) },
+  });
   return { success: true, shiftId: shift.id };
 }

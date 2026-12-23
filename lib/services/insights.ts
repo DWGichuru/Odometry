@@ -2,6 +2,8 @@ import { prisma } from "@/lib/prisma";
 import { callOpenAIChat, buildInsightsPrompt, type OpenAIResult } from "@/lib/openai";
 import { parseInsightsResponse } from "@/lib/insights-parser";
 import { alertOnFailure } from "@/lib/alert";
+import type { InsightOutcome } from "@/lib/events/catalogue";
+import { track } from "@/lib/events/track";
 import { MIN_SHIFTS, MONTHLY_CAP, startOfMonthUTC } from "@/lib/insight-limits";
 import { EARNINGS_INCLUDE } from "@/lib/shift-earnings";
 import { requireSubscription } from "@/lib/services/access";
@@ -33,14 +35,22 @@ function formatTime(date: Date): string {
   return date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
 }
 
+function trackRequest(userId: string, outcome: InsightOutcome): void {
+  track("insight_requested", { userId, props: { outcome } });
+}
+
 export async function generateTrendInsights(
   userId: string,
 ): Promise<{ success: true; data: InsightData } | ServiceFailure> {
   const denied = await requireSubscription(userId);
-  if (denied) return denied;
+  if (denied) {
+    trackRequest(userId, "no_access");
+    return denied;
+  }
 
   const usedThisMonth = await countThisMonthsInsights(userId);
   if (usedThisMonth >= MONTHLY_CAP) {
+    trackRequest(userId, "limit_reached");
     return fail(
       "RATE_LIMITED",
       "You've used all 5 insight requests this month. They reset next month.",
@@ -57,6 +67,7 @@ export async function generateTrendInsights(
   ]);
 
   if (shifts.length < MIN_SHIFTS) {
+    trackRequest(userId, "too_few_shifts");
     return fail("UNPROCESSABLE", "Log a few more shifts before requesting insights.");
   }
 
@@ -83,6 +94,7 @@ export async function generateTrendInsights(
   } catch (e) {
     await alertOnFailure("Trend insights generation failed", e);
     await recordFailedAiCall(userId, "INSIGHT", e);
+    trackRequest(userId, "failed");
     return unavailable;
   }
 
@@ -94,6 +106,7 @@ export async function generateTrendInsights(
       "Trend insights response failed to parse",
       new Error(`Unexpected AI response format (${response.content.length} characters)`),
     );
+    trackRequest(userId, "failed");
     return unavailable;
   }
 
@@ -109,8 +122,10 @@ export async function generateTrendInsights(
     });
   } catch (err) {
     await alertOnFailure("Failed to save trend insight", err);
+    trackRequest(userId, "failed");
     throw err;
   }
+  trackRequest(userId, "created");
 
   return {
     success: true,

@@ -7,6 +7,8 @@ import type { ExtractedShiftFields } from "@/lib/extract-parser";
 import { parseOdometerResponse, checkOdometerPlausibility } from "@/lib/odometer-parser";
 import { milesToKm } from "@/lib/units";
 import { alertOnFailure } from "@/lib/alert";
+import { SCREENSHOT_FIELDS } from "@/lib/events/catalogue";
+import { track } from "@/lib/events/track";
 import { requireSubscription } from "@/lib/services/access";
 import { recordAiCall, recordFailedAiCall } from "@/lib/services/ai-usage";
 import { fail, type ServiceFailure } from "@/lib/services/result";
@@ -63,6 +65,7 @@ export async function extractShiftFromScreenshot(
   } catch (e) {
     await alertOnFailure("Screenshot extraction failed", e);
     await recordFailedAiCall(userId, "SCREENSHOT", e);
+    track("screenshot_read", { userId, props: { outcome: "unavailable" } });
     return fail("UPSTREAM_ERROR", SCREENSHOT_UNAVAILABLE);
   }
 
@@ -70,13 +73,16 @@ export async function extractShiftFromScreenshot(
   const isJson = parseJsonObject(response.content) !== null;
   await recordAiCall(userId, "SCREENSHOT", screenshotOutcome(isJson ? fields : null), response);
 
-  if (Object.values(fields).every((value) => value === null)) {
+  const missingFields = SCREENSHOT_FIELDS.filter((field) => fields[field] === null);
+  if (missingFields.length === SCREENSHOT_FIELDS.length) {
+    track("screenshot_read", { userId, props: { outcome: "unreadable" } });
     return fail(
       "UNPROCESSABLE",
       "Couldn't read that screenshot. Try a clearer one or enter it manually.",
     );
   }
 
+  track("screenshot_read", { userId, props: { outcome: "read", missingFields } });
   return { success: true, data: { ...fields, startOdometer } };
 }
 
@@ -105,6 +111,7 @@ export async function extractOdometerFromPhoto(
   } catch (e) {
     await alertOnFailure("Odometer vision extraction failed", e);
     await recordFailedAiCall(userId, "ODOMETER", e);
+    track("odometer_read", { userId, props: { outcome: "unavailable" } });
     return fail("UPSTREAM_ERROR", ODOMETER_UNAVAILABLE);
   }
 
@@ -112,6 +119,7 @@ export async function extractOdometerFromPhoto(
   if (parsed.reading === null) {
     const isJson = parseJsonObject(response.content) !== null;
     await recordAiCall(userId, "ODOMETER", odometerOutcome(isJson, null), response);
+    track("odometer_read", { userId, props: { outcome: "unreadable" } });
     return fail("UNPROCESSABLE", "Could not read the odometer. Try a clearer photo.");
   }
 
@@ -123,8 +131,13 @@ export async function extractOdometerFromPhoto(
   const plausibility = checkOdometerPlausibility(readingKm, lastEndOdometer);
   await recordAiCall(userId, "ODOMETER", odometerOutcome(true, plausibility), response);
   if (!plausibility.valid) {
+    track("odometer_read", { userId, props: { outcome: "implausible" } });
     return fail("UNPROCESSABLE", "Invalid odometer reading.");
   }
+  track("odometer_read", {
+    userId,
+    props: { outcome: "read", confidence: plausibility.confidence, warnings: plausibility.codes },
+  });
 
   return {
     success: true,

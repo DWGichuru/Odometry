@@ -57,6 +57,7 @@ describe("resolveExportPeriod", () => {
     expect(result.end.toISOString()).toBe("2026-07-31T23:59:59.999Z");
     expect(result.label).toBe("July 2026");
     expect(result.filenameSuffix).toBe("2026-07");
+    expect(result.kind).toBe("month");
   });
 
   it("resolves a year period", () => {
@@ -66,6 +67,7 @@ describe("resolveExportPeriod", () => {
     expect(result.end.toISOString()).toBe("2026-12-31T23:59:59.999Z");
     expect(result.label).toBe("2026");
     expect(result.filenameSuffix).toBe("2026");
+    expect(result.kind).toBe("year");
   });
 
   it("resolves a range period", () => {
@@ -79,6 +81,7 @@ describe("resolveExportPeriod", () => {
     expect(result.end.toISOString()).toBe("2026-03-15T23:59:59.999Z");
     expect(result.label).toBe("Mar 1, 2026 - Mar 15, 2026");
     expect(result.filenameSuffix).toBe("2026-03-01_to_2026-03-15");
+    expect(result.kind).toBe("range");
   });
 
   it("handles February in a leap year (29 days)", () => {

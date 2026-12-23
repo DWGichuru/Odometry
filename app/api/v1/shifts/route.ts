@@ -9,6 +9,7 @@ import type { EarningLineInput, ShiftFormData } from '@/lib/shift-entry';
 import { convertOdometerFieldsToKm } from '@/lib/units';
 import { EntrySource, Platform, type EarningLine } from '@/types/shift';
 import { alertOnFailure } from '@/lib/alert';
+import { track } from '@/lib/events/track';
 import { buildShiftListWhere, encodeCursor, parseShiftListQuery } from '@/lib/shift-list-query';
 import { EARNINGS_INCLUDE, writeShiftEarnings } from '@/lib/shift-earnings';
 import { toApiShift, type ApiShift } from '@/lib/api-shift';
@@ -164,6 +165,11 @@ async function handleCreateShift(req: NextRequest): Promise<{ shiftId: string }>
       return row;
     });
 
+    // Until iOS sends entrySource, its screenshot imports arrive as MANUAL, so importUsed is unknown.
+    track('shift_saved', {
+      userId,
+      props: { entrySource: shift.entrySource, importUsed: null, correctedFields: [] },
+    });
     return { shiftId: created.id };
   } catch (err) {
     // Two racing retries both pass the lookup above; the loser lands here.

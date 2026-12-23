@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockPrisma, mockCallOpenAIChat } = vi.hoisted(() => ({
+const { mockPrisma, mockCallOpenAIChat, mockTrack } = vi.hoisted(() => ({
+  mockTrack: vi.fn(),
   mockPrisma: {
     subscription: { findUnique: vi.fn() },
     shift: { findMany: vi.fn() },
@@ -18,6 +19,8 @@ vi.mock("@/lib/prisma", () => ({
 vi.mock("@/auth", () => ({
   auth: vi.fn(),
 }));
+
+vi.mock("@/lib/events/track", () => ({ track: mockTrack }));
 
 vi.mock("@/lib/openai", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/openai")>();
@@ -355,5 +358,63 @@ describe("getInsightsStatus", () => {
       success: true,
       data: { remaining: 0, latest: null },
     });
+  });
+});
+
+describe("insight_requested event", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mockAuth("user-1");
+    mockActiveSubscription();
+    mockPrisma.insight.count.mockResolvedValue(0);
+    mockPrisma.shift.findMany.mockResolvedValue(makeShifts(5));
+    mockPrisma.user.findUnique.mockResolvedValue({ name: "Dana" });
+    mockCallOpenAIChat.mockResolvedValue(answer(VALID_RESPONSE));
+    mockPrisma.insight.create.mockResolvedValue({
+      bestTimes: "a",
+      idealShiftLength: "b",
+      notWorking: "c",
+      createdAt: new Date(),
+    });
+  });
+
+  function recordedOutcomes() {
+    return mockTrack.mock.calls
+      .filter(([name]) => name === "insight_requested")
+      .map(([, input]) => input);
+  }
+
+  it.each([
+    ["created", () => {}],
+    [
+      "no_access",
+      () =>
+        mockPrisma.subscription.findUnique.mockResolvedValue({
+          status: "canceled",
+          freeTrialEndsAt: new Date(Date.now() - 86400000),
+          isLifetimeFree: false,
+        }),
+    ],
+    ["limit_reached", () => mockPrisma.insight.count.mockResolvedValue(5)],
+    ["too_few_shifts", () => mockPrisma.shift.findMany.mockResolvedValue(makeShifts(1))],
+    ["failed", () => mockCallOpenAIChat.mockRejectedValue(new OpenAIError("down", { model: "gpt-6-luna", durationMs: 10, httpStatus: 503, usage: null }))],
+    ["failed", () => mockCallOpenAIChat.mockResolvedValue(answer("not json"))],
+  ])("records %s once", async (outcome, arrange) => {
+    arrange();
+    await generateTrendInsights();
+    expect(recordedOutcomes()).toEqual([{ userId: "user-1", props: { outcome } }]);
+  });
+
+  it("records failed once when the insight can't be saved, and still throws", async () => {
+    mockPrisma.insight.create.mockRejectedValue(new Error("db"));
+    await expect(generateTrendInsights()).rejects.toThrow("db");
+    expect(recordedOutcomes()).toEqual([{ userId: "user-1", props: { outcome: "failed" } }]);
+  });
+
+  it("records nothing for a signed-out request", async () => {
+    mockAuth(null);
+    await generateTrendInsights();
+    expect(mockTrack).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockPrisma } = vi.hoisted(() => ({
+const { mockPrisma, mockTrack } = vi.hoisted(() => ({
+  mockTrack: vi.fn(),
   mockPrisma: {
     subscription: { findUnique: vi.fn() },
     shiftSession: { findUnique: vi.fn(), deleteMany: vi.fn() },
@@ -21,6 +22,8 @@ vi.mock("@/lib/subscription", () => ({
 vi.mock("@/auth", () => ({
   auth: vi.fn(),
 }));
+
+vi.mock("@/lib/events/track", () => ({ track: mockTrack }));
 
 import { auth } from "@/auth";
 import { hasAccess } from "@/lib/subscription";
@@ -234,5 +237,49 @@ describe("createShiftFromSession", () => {
 
     expect(result).toEqual({ error: "Session is not completed." });
     expect(mockPrisma.shift.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("createShiftFromSession - shift_saved event", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(hasAccess).mockReturnValue(true);
+    mockPrisma.subscription.findUnique.mockResolvedValue({ status: "active" });
+    mockPrisma.$transaction.mockImplementation((run: (tx: typeof mockPrisma) => unknown) => run(mockPrisma));
+    mockPrisma.shiftSession.findUnique.mockResolvedValue(COMPLETED);
+    mockPrisma.shift.create.mockResolvedValue({ id: "shift-1" });
+    mockAuth("user-1");
+  });
+
+  it("records one save with the session as subject", async () => {
+    mockPrisma.shiftSession.deleteMany.mockResolvedValue({ count: 1 });
+    await createShiftFromSession("session-1", baseInput, TZ);
+    expect(mockTrack).toHaveBeenCalledOnce();
+    expect(mockTrack).toHaveBeenCalledWith("shift_saved", {
+      userId: "user-1",
+      subjectId: "session-1",
+      props: { entrySource: "ODOMETER", importUsed: null, correctedFields: [] },
+    });
+  });
+
+  it.each([
+    [null, false, []],
+    [["tripsCompleted", "bogus"], true, ["tripsCompleted"]],
+  ])("records importUsed and corrections from %j", async (sent, importUsed, correctedFields) => {
+    mockPrisma.shiftSession.deleteMany.mockResolvedValue({ count: 1 });
+    await createShiftFromSession("session-1", baseInput, TZ, sent as never);
+    expect(mockTrack.mock.calls[0][1].props).toEqual({
+      entrySource: "ODOMETER",
+      importUsed,
+      correctedFields,
+    });
+  });
+
+  it("records nothing for a second save of the same session", async () => {
+    mockPrisma.shiftSession.deleteMany.mockResolvedValue({ count: 0 });
+    expect(await createShiftFromSession("session-1", baseInput, TZ)).toEqual({
+      error: "This shift has already been saved.",
+    });
+    expect(mockTrack).not.toHaveBeenCalled();
   });
 });

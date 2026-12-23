@@ -7,6 +7,18 @@ import { ApiError, badRequest, handleApiRequest, readJsonObject } from '@/lib/ap
 import { getCountryPreset } from '@/lib/countries';
 import { alertOnFailure } from '@/lib/alert';
 import { createAccount } from '@/lib/services/account';
+import type { SignUpOutcome } from '@/lib/events/catalogue';
+import { track } from '@/lib/events/track';
+
+/** iOS sign-up sends no bearer token, so the client is named here. */
+function submitted(outcome: SignUpOutcome, userId?: string): void {
+  track('sign_up_submitted', { userId, client: 'IOS', props: { outcome } });
+}
+
+function rejected(outcome: SignUpOutcome, message: string): ApiError {
+  submitted(outcome);
+  return badRequest(message);
+}
 
 interface SignUpRequest {
   name: string;
@@ -34,24 +46,24 @@ async function handleSignUp(req: NextRequest): Promise<SignUpResponse> {
   >;
 
   if (typeof name !== 'string' || !name.trim()) {
-    throw badRequest('Name is required');
+    throw rejected('missing_field', 'Name is required');
   }
   if (typeof email !== 'string' || !email.trim()) {
-    throw badRequest('Email is required');
+    throw rejected('missing_field', 'Email is required');
   }
   if (typeof password !== 'string' || !password) {
-    throw badRequest('Password is required');
+    throw rejected('missing_field', 'Password is required');
   }
   if (password.length < 8) {
-    throw badRequest('Password must be at least 8 characters');
+    throw rejected('weak_password', 'Password must be at least 8 characters');
   }
   if (password !== confirmPassword) {
-    throw badRequest('Passwords do not match');
+    throw rejected('password_mismatch', 'Passwords do not match');
   }
 
   const preset = getCountryPreset(typeof country === 'string' ? country : '');
   if (!preset) {
-    throw badRequest('Please select a valid country');
+    throw rejected('invalid_country', 'Please select a valid country');
   }
 
   const normalizedEmail = email.trim().toLowerCase();
@@ -61,19 +73,25 @@ async function handleSignUp(req: NextRequest): Promise<SignUpResponse> {
     where: { email: normalizedEmail },
   });
   if (existing) {
+    submitted('email_exists');
     throw new ApiError('An account with this email already exists', 409, 'EMAIL_ALREADY_EXISTS');
   }
 
-  // Hash password
-  const hashedPassword = await bcrypt.hash(password, 10);
-
-  const user = await createAccount({
-    name: name.trim(),
-    email: normalizedEmail,
-    hashedPassword,
-    currency: preset.currency,
-    distanceUnit: preset.distanceUnit,
-  });
+  let user;
+  try {
+    const hashedPassword = await bcrypt.hash(password, 10);
+    user = await createAccount({
+      name: name.trim(),
+      email: normalizedEmail,
+      hashedPassword,
+      currency: preset.currency,
+      distanceUnit: preset.distanceUnit,
+    });
+  } catch (err) {
+    submitted('error');
+    throw err;
+  }
+  submitted('created', user.id);
 
   // Create Stripe customer (non-blocking)
   try {

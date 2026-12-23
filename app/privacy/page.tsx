@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: "How Odometry collects, uses, shares, and deletes your data.",
 };
 
-const LAST_UPDATED = "December 19, 2026";
+const LAST_UPDATED = "December 22, 2026";
 const CONTACT_EMAIL = "privacy@odometry.app";
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
@@ -89,11 +89,12 @@ export default function PrivacyPage() {
             (odometry.app) and iOS app, why, who we share it with, and how to delete it.
           </p>
           <p className="rounded-lg border border-border bg-surface p-4">
-            <strong className="text-foreground">The short version:</strong>{" "}we collect only what
-            the app needs to track your shifts and bill your subscription. We don&rsquo;t sell
-            your data, show ads, use analytics or tracking tools, or track you across other
-            apps and websites. You can delete your account and all of its data at any time from
-            the Profile screen.
+            <strong className="text-foreground">The short version:</strong>{" "}we collect what the
+            app needs to track your shifts and bill your subscription, plus basic records of how
+            Odometry is used so we can fix problems and improve it. We keep those records
+            ourselves, and you can turn them off. We don&rsquo;t sell your data, show ads, use
+            third-party analytics tools, or track you across other apps and websites. You can
+            delete your account and all of its data at any time from the Profile screen.
           </p>
         </div>
 
@@ -148,6 +149,17 @@ export default function PrivacyPage() {
             wrong, we add to a daily count of that type of error. These counts don&rsquo;t contain
             your name, email, account ID, or shift details.
           </p>
+          <p>
+            <strong className="text-foreground">Usage records.</strong>{" "}We record whether you use
+            the website or the iOS app, when the iOS app opens, and the result of actions such as
+            signing up, reading a photo or screenshot, starting or ending a shift, saving a shift,
+            asking for insights, exporting, or starting a checkout. We also record whether you
+            changed a value the AI read, but not the value itself. When you are signed in, these
+            records are linked to your account. They never include your earnings, odometer
+            readings, photos, or location. We delete them after 13 months, and you can turn them
+            off at any time in <strong className="text-foreground">Profile &rarr; Usage
+            records</strong>.
+          </p>
         </Section>
 
         <Section id="device" title="2. Device permissions and storage">
@@ -188,6 +200,10 @@ export default function PrivacyPage() {
               To understand how Odometry is used, through totals such as how many accounts are
               created or deleted, how many subscriptions start or end, and how often photos are
               read successfully.
+            </li>
+            <li>
+              To understand how people use Odometry, such as which features are used and where
+              people get stuck, so we can improve it. This uses the usage records described above.
             </li>
           </ul>
           <p>
@@ -234,14 +250,14 @@ export default function PrivacyPage() {
           <p>
             We keep your account and shift data until you delete it. Deleting a shift removes it
             immediately. Cancelled in-progress shifts stay in your account until you delete the
-            account.
+            account. Usage records are deleted after 13 months.
           </p>
           <p>
             <strong className="text-foreground">To delete your account,</strong> go to{" "}
             <strong className="text-foreground">Profile &rarr; Delete account</strong> in the iOS
             app or on the website, or email <Mail />. Deletion is permanent. It immediately
-            removes your profile, shifts, in-progress shifts, insights, subscription history, and
-            sign-in data from our database. It also deletes your Stripe customer record, which
+            removes your profile, shifts, in-progress shifts, insights, usage records, subscription
+            history, and sign-in data from our database. It also deletes your Stripe customer record, which
             cancels any active Stripe subscription. It does not cancel an App Store subscription.
             Cancel that in your iPhone&rsquo;s settings first. Copies in our database
             provider&rsquo;s backups expire within 30 days. Stripe may keep payment records for
@@ -268,6 +284,10 @@ export default function PrivacyPage() {
             <li>Correct it. Most of it you can edit yourself in the app.</li>
             <li>Get a copy of it. The Export page covers your shifts.</li>
             <li>Delete it, as described above.</li>
+            <li>
+              Turn off usage records in Profile. The app works the same either way, and we stop
+              recording them from that moment.
+            </li>
             <li>Withdraw your consent. Doing so may mean we can no longer provide the service.</li>
           </ul>
           <p>

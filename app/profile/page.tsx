@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import PreferencesForm from "@/components/profile/PreferencesForm";
 import DeleteAccount from "@/components/profile/DeleteAccount";
+import UsageTrackingSwitch from "@/components/profile/UsageTrackingSwitch";
 import Link from "next/link";
 
 function initials(name: string | null): string {
@@ -41,6 +42,7 @@ export default async function ProfilePage() {
       email: true,
       currency: true,
       distanceUnit: true,
+      usageTracking: true,
       createdAt: true,
       credential: { select: { id: true } },
       subscription: {
@@ -105,6 +107,8 @@ export default async function ProfilePage() {
         currency={user.currency}
         distanceUnit={user.distanceUnit}
       />
+
+      <UsageTrackingSwitch enabled={user.usageTracking} />
 
       <Link
         href="/billing"

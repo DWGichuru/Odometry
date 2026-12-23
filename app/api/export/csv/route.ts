@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { getExportContext } from "@/lib/export-data";
 import { shiftsToCsv } from "@/lib/export";
 import { alertOnFailure } from "@/lib/alert";
+import { track } from "@/lib/events/track";
 
 export async function GET(request: NextRequest) {
   const session = await auth();
@@ -18,6 +19,10 @@ export async function GET(request: NextRequest) {
 
   try {
     const csv = shiftsToCsv(ctx.shifts, ctx.distanceUnit, ctx.currency);
+    track("export_downloaded", {
+      userId: session.user.id,
+      props: { format: "csv", period: ctx.period.kind },
+    });
 
     const filename = `odometry-${ctx.period.filenameSuffix}.csv`;
     return new NextResponse(csv, {

@@ -56,3 +56,26 @@ export async function updateProfilePreferences(
 
   return { success: true };
 }
+
+/** The opt-out for usage events; `track()` checks it on every write. */
+export async function updateUsageTracking(enabled: unknown): Promise<UpdateResult> {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { error: "You must be signed in." };
+  }
+  if (typeof enabled !== "boolean") {
+    return { error: "Choose on or off." };
+  }
+
+  try {
+    await prisma.user.update({
+      where: { id: session.user.id },
+      data: { usageTracking: enabled },
+    });
+  } catch (err) {
+    await alertOnFailure("Failed to update usage tracking", err);
+    throw err;
+  }
+
+  return { success: true };
+}

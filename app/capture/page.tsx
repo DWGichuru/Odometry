@@ -199,11 +199,12 @@ export default function CapturePage({ searchParams }: CapturePageProps) {
         ? milesToKm(enteredDisplay)
         : enteredDisplay;
 
+    const capture = { aiReadingKm: reviewData.reading, confidence: reviewData.confidence };
     try {
       const result =
         captureType === "start"
-          ? await startShiftSession(readingKm)
-          : await endShiftSession(readingKm);
+          ? await startShiftSession(readingKm, capture)
+          : await endShiftSession(readingKm, capture);
 
       if ("error" in result) {
         setErrorMessage(result.error);

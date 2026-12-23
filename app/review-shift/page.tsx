@@ -20,6 +20,7 @@ import {
 } from "@/lib/shift-entry";
 import { currencySymbol } from "@/lib/currency";
 import { kmToMiles } from "@/lib/units";
+import { addScreenshotRead, changedFields, type ScreenshotRead } from "@/lib/events/changed-fields";
 
 type Step = "screenshot" | "loading" | "summary";
 
@@ -38,6 +39,7 @@ export default function ReviewShiftPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [aiRead, setAiRead] = useState<ScreenshotRead | null>(null);
   const [currency, setCurrency] = useState("USD");
   const [distanceUnit, setDistanceUnit] = useState<"KM" | "MI">("MI");
 
@@ -76,10 +78,12 @@ export default function ReviewShiftPage() {
     setSaveError(null);
 
     try {
+      const earnings = toEarningLines(lines);
       const result = await createShiftFromSession(
         session.id,
-        { date, lines: toEarningLines(lines) },
+        { date, lines: earnings },
         Intl.DateTimeFormat().resolvedOptions().timeZone,
+        aiRead ? changedFields(aiRead, { date, lines: earnings }) : null,
       );
       if ("error" in result) {
         setSaveError(result.error);
@@ -112,6 +116,7 @@ export default function ReviewShiftPage() {
         return;
       }
 
+      setAiRead((current) => addScreenshotRead(current, result.data));
       setLines((current) => mergeExtractedLine(current, result.data));
       setDate((current) => current ?? result.data.date);
       setLineErrors({});
