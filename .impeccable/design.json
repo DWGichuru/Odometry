@@ -1,0 +1,655 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-18T23:34:28.924Z",
+  "title": "Design System: Odometry",
+  "extensions": {
+    "colorMeta": {
+      "accent": {
+        "role": "primary",
+        "displayName": "Signal Blue",
+        "canonical": "#3b82f6",
+        "tonalRamp": [
+          "oklch(15% 0.085 259.8)",
+          "oklch(26% 0.122 259.8)",
+          "oklch(38% 0.160 259.8)",
+          "oklch(49% 0.188 259.8)",
+          "oklch(61% 0.188 259.8)",
+          "oklch(72% 0.150 259.8)",
+          "oklch(84% 0.094 259.8)",
+          "oklch(95% 0.047 259.8)"
+        ]
+      },
+      "accent-ink": {
+        "role": "neutral",
+        "displayName": "Accent Ink",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0.000 89.9)",
+          "oklch(26% 0.000 89.9)",
+          "oklch(38% 0.000 89.9)",
+          "oklch(49% 0.000 89.9)",
+          "oklch(61% 0.000 89.9)",
+          "oklch(72% 0.000 89.9)",
+          "oklch(84% 0.000 89.9)",
+          "oklch(95% 0.000 89.9)"
+        ]
+      },
+      "accent-muted": {
+        "role": "primary",
+        "displayName": "Signal Blue Tint",
+        "canonical": "rgba(59, 130, 246, 0.12)",
+        "tonalRamp": [
+          "oklch(15% 0.085 259.8)",
+          "oklch(26% 0.122 259.8)",
+          "oklch(38% 0.160 259.8)",
+          "oklch(49% 0.188 259.8)",
+          "oklch(61% 0.188 259.8)",
+          "oklch(72% 0.150 259.8)",
+          "oklch(84% 0.094 259.8)",
+          "oklch(95% 0.047 259.8)"
+        ]
+      },
+      "live": {
+        "role": "secondary",
+        "displayName": "Ignition Green",
+        "canonical": "#10b981",
+        "tonalRamp": [
+          "oklch(15% 0.067 162.5)",
+          "oklch(26% 0.097 162.5)",
+          "oklch(38% 0.127 162.5)",
+          "oklch(49% 0.149 162.5)",
+          "oklch(61% 0.149 162.5)",
+          "oklch(72% 0.119 162.5)",
+          "oklch(84% 0.075 162.5)",
+          "oklch(95% 0.037 162.5)"
+        ]
+      },
+      "live-ink": {
+        "role": "secondary",
+        "displayName": "Deep Ignition",
+        "canonical": "#05271c",
+        "tonalRamp": [
+          "oklch(15% 0.020 167.4)",
+          "oklch(26% 0.029 167.4)",
+          "oklch(38% 0.038 167.4)",
+          "oklch(49% 0.044 167.4)",
+          "oklch(61% 0.044 167.4)",
+          "oklch(72% 0.036 167.4)",
+          "oklch(84% 0.022 167.4)",
+          "oklch(95% 0.011 167.4)"
+        ]
+      },
+      "live-muted": {
+        "role": "secondary",
+        "displayName": "Ignition Green Tint",
+        "canonical": "rgba(16, 185, 129, 0.14)",
+        "tonalRamp": [
+          "oklch(15% 0.067 162.5)",
+          "oklch(26% 0.097 162.5)",
+          "oklch(38% 0.127 162.5)",
+          "oklch(49% 0.149 162.5)",
+          "oklch(61% 0.149 162.5)",
+          "oklch(72% 0.119 162.5)",
+          "oklch(84% 0.075 162.5)",
+          "oklch(95% 0.037 162.5)"
+        ]
+      },
+      "background": {
+        "role": "neutral",
+        "displayName": "Night Panel",
+        "canonical": "#0b0e11",
+        "tonalRamp": [
+          "oklch(15% 0.004 248.3)",
+          "oklch(26% 0.005 248.3)",
+          "oklch(38% 0.007 248.3)",
+          "oklch(49% 0.008 248.3)",
+          "oklch(61% 0.008 248.3)",
+          "oklch(72% 0.006 248.3)",
+          "oklch(84% 0.004 248.3)",
+          "oklch(95% 0.002 248.3)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Instrument Face",
+        "canonical": "#15181e",
+        "tonalRamp": [
+          "oklch(15% 0.006 264.2)",
+          "oklch(26% 0.008 264.2)",
+          "oklch(38% 0.011 264.2)",
+          "oklch(49% 0.013 264.2)",
+          "oklch(61% 0.013 264.2)",
+          "oklch(72% 0.010 264.2)",
+          "oklch(84% 0.006 264.2)",
+          "oklch(95% 0.003 264.2)"
+        ]
+      },
+      "surface-raised": {
+        "role": "neutral",
+        "displayName": "Raised Face",
+        "canonical": "#1c2028",
+        "tonalRamp": [
+          "oklch(15% 0.007 264.2)",
+          "oklch(26% 0.011 264.2)",
+          "oklch(38% 0.014 264.2)",
+          "oklch(49% 0.016 264.2)",
+          "oklch(61% 0.016 264.2)",
+          "oklch(72% 0.013 264.2)",
+          "oklch(84% 0.008 264.2)",
+          "oklch(95% 0.004 264.2)"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Bezel",
+        "canonical": "#232833",
+        "tonalRamp": [
+          "oklch(15% 0.010 265.8)",
+          "oklch(26% 0.014 265.8)",
+          "oklch(38% 0.018 265.8)",
+          "oklch(49% 0.022 265.8)",
+          "oklch(61% 0.022 265.8)",
+          "oklch(72% 0.017 265.8)",
+          "oklch(84% 0.011 265.8)",
+          "oklch(95% 0.005 265.8)"
+        ]
+      },
+      "border-light": {
+        "role": "neutral",
+        "displayName": "Light Bezel",
+        "canonical": "#2d3340",
+        "tonalRamp": [
+          "oklch(15% 0.011 265.6)",
+          "oklch(26% 0.016 265.6)",
+          "oklch(38% 0.021 265.6)",
+          "oklch(49% 0.025 265.6)",
+          "oklch(61% 0.025 265.6)",
+          "oklch(72% 0.020 265.6)",
+          "oklch(84% 0.012 265.6)",
+          "oklch(95% 0.006 265.6)"
+        ]
+      },
+      "foreground": {
+        "role": "neutral",
+        "displayName": "Lit White",
+        "canonical": "#f1f5f9",
+        "tonalRamp": [
+          "oklch(15% 0.003 247.9)",
+          "oklch(26% 0.004 247.9)",
+          "oklch(38% 0.006 247.9)",
+          "oklch(49% 0.007 247.9)",
+          "oklch(61% 0.007 247.9)",
+          "oklch(72% 0.005 247.9)",
+          "oklch(84% 0.003 247.9)",
+          "oklch(95% 0.002 247.9)"
+        ]
+      },
+      "text-secondary": {
+        "role": "neutral",
+        "displayName": "Soft White",
+        "canonical": "#cbd5e1",
+        "tonalRamp": [
+          "oklch(15% 0.009 252.9)",
+          "oklch(26% 0.013 252.9)",
+          "oklch(38% 0.017 252.9)",
+          "oklch(49% 0.020 252.9)",
+          "oklch(61% 0.020 252.9)",
+          "oklch(72% 0.016 252.9)",
+          "oklch(84% 0.010 252.9)",
+          "oklch(95% 0.005 252.9)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Dim Slate",
+        "canonical": "#64748b",
+        "tonalRamp": [
+          "oklch(15% 0.018 257.4)",
+          "oklch(26% 0.026 257.4)",
+          "oklch(38% 0.035 257.4)",
+          "oklch(49% 0.041 257.4)",
+          "oklch(61% 0.041 257.4)",
+          "oklch(72% 0.033 257.4)",
+          "oklch(84% 0.020 257.4)",
+          "oklch(95% 0.010 257.4)"
+        ]
+      },
+      "faint": {
+        "role": "neutral",
+        "displayName": "Unlit Slate",
+        "canonical": "#475569",
+        "tonalRamp": [
+          "oklch(15% 0.017 257.3)",
+          "oklch(26% 0.024 257.3)",
+          "oklch(38% 0.032 257.3)",
+          "oklch(49% 0.037 257.3)",
+          "oklch(61% 0.037 257.3)",
+          "oklch(72% 0.030 257.3)",
+          "oklch(84% 0.019 257.3)",
+          "oklch(95% 0.009 257.3)"
+        ]
+      },
+      "success": {
+        "role": "status",
+        "displayName": "Good Green",
+        "canonical": "#22c55e",
+        "tonalRamp": [
+          "oklch(15% 0.086 149.6)",
+          "oklch(26% 0.125 149.6)",
+          "oklch(38% 0.163 149.6)",
+          "oklch(49% 0.192 149.6)",
+          "oklch(61% 0.192 149.6)",
+          "oklch(72% 0.154 149.6)",
+          "oklch(84% 0.096 149.6)",
+          "oklch(95% 0.048 149.6)"
+        ]
+      },
+      "success-muted": {
+        "role": "status",
+        "displayName": "Good Green Tint",
+        "canonical": "rgba(34, 197, 94, 0.12)",
+        "tonalRamp": [
+          "oklch(15% 0.086 149.6)",
+          "oklch(26% 0.125 149.6)",
+          "oklch(38% 0.163 149.6)",
+          "oklch(49% 0.192 149.6)",
+          "oklch(61% 0.192 149.6)",
+          "oklch(72% 0.154 149.6)",
+          "oklch(84% 0.096 149.6)",
+          "oklch(95% 0.048 149.6)"
+        ]
+      },
+      "warning": {
+        "role": "status",
+        "displayName": "Caution Amber",
+        "canonical": "#f59e0b",
+        "tonalRamp": [
+          "oklch(15% 0.074 70.1)",
+          "oklch(26% 0.107 70.1)",
+          "oklch(38% 0.140 70.1)",
+          "oklch(49% 0.165 70.1)",
+          "oklch(61% 0.165 70.1)",
+          "oklch(72% 0.132 70.1)",
+          "oklch(84% 0.082 70.1)",
+          "oklch(95% 0.041 70.1)"
+        ]
+      },
+      "warning-muted": {
+        "role": "status",
+        "displayName": "Caution Amber Tint",
+        "canonical": "rgba(245, 158, 11, 0.12)",
+        "tonalRamp": [
+          "oklch(15% 0.074 70.1)",
+          "oklch(26% 0.107 70.1)",
+          "oklch(38% 0.140 70.1)",
+          "oklch(49% 0.165 70.1)",
+          "oklch(61% 0.165 70.1)",
+          "oklch(72% 0.132 70.1)",
+          "oklch(84% 0.082 70.1)",
+          "oklch(95% 0.041 70.1)"
+        ]
+      },
+      "danger": {
+        "role": "status",
+        "displayName": "Fault Red",
+        "canonical": "#ef4444",
+        "tonalRamp": [
+          "oklch(15% 0.094 25.3)",
+          "oklch(26% 0.135 25.3)",
+          "oklch(38% 0.177 25.3)",
+          "oklch(49% 0.208 25.3)",
+          "oklch(61% 0.208 25.3)",
+          "oklch(72% 0.166 25.3)",
+          "oklch(84% 0.104 25.3)",
+          "oklch(95% 0.052 25.3)"
+        ]
+      },
+      "danger-muted": {
+        "role": "status",
+        "displayName": "Fault Red Tint",
+        "canonical": "rgba(239, 68, 68, 0.12)",
+        "tonalRamp": [
+          "oklch(15% 0.094 25.3)",
+          "oklch(26% 0.135 25.3)",
+          "oklch(38% 0.177 25.3)",
+          "oklch(49% 0.208 25.3)",
+          "oklch(61% 0.208 25.3)",
+          "oklch(72% 0.166 25.3)",
+          "oklch(84% 0.104 25.3)",
+          "oklch(95% 0.052 25.3)"
+        ]
+      },
+      "uber": {
+        "role": "tertiary",
+        "displayName": "Uber Blue",
+        "canonical": "#276ef1",
+        "tonalRamp": [
+          "oklch(15% 0.094 261.4)",
+          "oklch(26% 0.136 261.4)",
+          "oklch(38% 0.178 261.4)",
+          "oklch(49% 0.210 261.4)",
+          "oklch(61% 0.210 261.4)",
+          "oklch(72% 0.168 261.4)",
+          "oklch(84% 0.105 261.4)",
+          "oklch(95% 0.052 261.4)"
+        ]
+      },
+      "lyft": {
+        "role": "tertiary",
+        "displayName": "Lyft Pink",
+        "canonical": "#ff00bf",
+        "tonalRamp": [
+          "oklch(15% 0.129 343.8)",
+          "oklch(26% 0.186 343.8)",
+          "oklch(38% 0.243 343.8)",
+          "oklch(49% 0.286 343.8)",
+          "oklch(61% 0.286 343.8)",
+          "oklch(72% 0.229 343.8)",
+          "oklch(84% 0.143 343.8)",
+          "oklch(95% 0.071 343.8)"
+        ]
+      },
+      "doordash": {
+        "role": "tertiary",
+        "displayName": "DoorDash Red",
+        "canonical": "#ff3008",
+        "tonalRamp": [
+          "oklch(15% 0.109 31.8)",
+          "oklch(26% 0.157 31.8)",
+          "oklch(38% 0.206 31.8)",
+          "oklch(49% 0.242 31.8)",
+          "oklch(61% 0.242 31.8)",
+          "oklch(72% 0.194 31.8)",
+          "oklch(84% 0.121 31.8)",
+          "oklch(95% 0.061 31.8)"
+        ]
+      },
+      "overlay-scrim": {
+        "role": "neutral",
+        "displayName": "Camera Scrim",
+        "canonical": "rgba(6, 8, 11, 0.72)",
+        "tonalRamp": [
+          "oklch(15% 0.004 254.4)",
+          "oklch(26% 0.005 254.4)",
+          "oklch(38% 0.007 254.4)",
+          "oklch(49% 0.008 254.4)",
+          "oklch(61% 0.008 254.4)",
+          "oklch(72% 0.007 254.4)",
+          "oklch(84% 0.004 254.4)",
+          "oklch(95% 0.002 254.4)"
+        ]
+      },
+      "overlay-chrome": {
+        "role": "neutral",
+        "displayName": "Camera Chrome",
+        "canonical": "rgba(15, 18, 24, 0.66)",
+        "tonalRamp": [
+          "oklch(15% 0.006 264.2)",
+          "oklch(26% 0.009 264.2)",
+          "oklch(38% 0.011 264.2)",
+          "oklch(49% 0.013 264.2)",
+          "oklch(61% 0.013 264.2)",
+          "oklch(72% 0.011 264.2)",
+          "oklch(84% 0.007 264.2)",
+          "oklch(95% 0.003 264.2)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Landing page headline only."
+      },
+      "section-headline": {
+        "displayName": "Section Headline",
+        "purpose": "Landing page sections only."
+      },
+      "hero-number": {
+        "displayName": "Hero Number",
+        "purpose": "The one lit figure on a screen."
+      },
+      "page-title": {
+        "displayName": "Page Title",
+        "purpose": "One per app screen."
+      },
+      "stat-number": {
+        "displayName": "Stat Number",
+        "purpose": "Supporting figures in stat cards."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Names a group of content."
+      },
+      "card-title": {
+        "displayName": "Card Title",
+        "purpose": "Headings inside cards."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Form input and running text."
+      },
+      "meta": {
+        "displayName": "Meta",
+        "purpose": "Times, trips, distance, and hints."
+      },
+      "field-label": {
+        "displayName": "Field Label",
+        "purpose": "Form labels and stat captions."
+      },
+      "metric-label": {
+        "displayName": "Metric Label",
+        "purpose": "Names the hero number below it."
+      },
+      "odometer": {
+        "displayName": "Odometer",
+        "purpose": "A reading captured from the car."
+      }
+    },
+    "shadows": [
+      {
+        "name": "settle",
+        "value": "0 1px 2px rgba(0, 0, 0, 0.3)",
+        "purpose": "stat cards and shift rows."
+      },
+      {
+        "name": "card",
+        "value": "0 1px 3px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.2)",
+        "purpose": "main cards, sheets, and tooltips."
+      },
+      {
+        "name": "action-glow",
+        "value": "0 6px 16px color-mix(in srgb, var(--accent) 45%, transparent)",
+        "purpose": "the round log button."
+      },
+      {
+        "name": "live-glow",
+        "value": "0 6px 16px rgba(16, 185, 129, 0.42)",
+        "purpose": "the same button while a shift is running."
+      },
+      {
+        "name": "sheet-glow",
+        "value": "0 8px 22px -6px color-mix(in srgb, var(--accent) 60%, transparent)",
+        "purpose": "the \"Start live shift\" option."
+      }
+    ],
+    "motion": [
+      {
+        "name": "press",
+        "value": "transform 0.12s",
+        "purpose": "Landing page buttons when pressed."
+      },
+      {
+        "name": "state",
+        "value": "0.15s",
+        "purpose": "Color, background, and opacity changes."
+      },
+      {
+        "name": "sheet",
+        "value": "transform 0.2s ease-out",
+        "purpose": "Bottom sheet settling after a drag."
+      },
+      {
+        "name": "flip",
+        "value": "transform 500ms",
+        "purpose": "Stat card turning over."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "landing-collapse",
+        "value": "900px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The main action in a form or sheet.",
+      "html": "<button class=\"ds-btn-primary\">Save shift</button>",
+      "css": ".ds-btn-primary { font-family: var(--font-geist-sans), system-ui, sans-serif; width: 100%; padding: 12px; border: 0; border-radius: 12px; background: var(--accent); color: var(--accent-ink); font-size: 15px; font-weight: 600; cursor: pointer; transition: opacity 0.15s; } .ds-btn-primary:hover { opacity: 0.9; } .ds-btn-primary:active { opacity: 0.8; } .ds-btn-primary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; } .ds-btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "The quieter choice beside a primary button.",
+      "html": "<button class=\"ds-btn-secondary\">Retake</button>",
+      "css": ".ds-btn-secondary { font-family: var(--font-geist-sans), system-ui, sans-serif; width: 100%; padding: 12px; border: 0; border-radius: 12px; background: var(--surface-raised); color: var(--text-secondary); font-size: 15px; font-weight: 600; cursor: pointer; transition: opacity 0.15s; } .ds-btn-secondary:hover { opacity: 0.9; } .ds-btn-secondary:active { opacity: 0.8; } .ds-btn-secondary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; } .ds-btn-secondary:disabled { opacity: 0.6; cursor: not-allowed; }"
+    },
+    {
+      "name": "Live Button",
+      "kind": "button",
+      "refersTo": "button-live",
+      "description": "Ends a running shift.",
+      "html": "<button class=\"ds-btn-live\">End shift</button>",
+      "css": ".ds-btn-live { font-family: var(--font-geist-sans), system-ui, sans-serif; width: 100%; padding: 12px; border: 0; border-radius: 12px; background: var(--live); color: #05271c; font-size: 15px; font-weight: 600; cursor: pointer; transition: opacity 0.15s; } .ds-btn-live:hover { opacity: 0.9; } .ds-btn-live:active { opacity: 0.8; } .ds-btn-live:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; } .ds-btn-live:disabled { opacity: 0.6; cursor: not-allowed; }"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Final confirmation of a deletion.",
+      "html": "<button class=\"ds-btn-danger\">Delete account</button>",
+      "css": ".ds-btn-danger { font-family: var(--font-geist-sans), system-ui, sans-serif; width: 100%; padding: 12px; border: 0; border-radius: 12px; background: var(--danger); color: #ffffff; font-size: 15px; font-weight: 600; cursor: pointer; transition: opacity 0.15s; } .ds-btn-danger:hover { opacity: 0.9; } .ds-btn-danger:active { opacity: 0.8; } .ds-btn-danger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; } .ds-btn-danger:disabled { opacity: 0.6; cursor: not-allowed; }"
+    },
+    {
+      "name": "Log Button",
+      "kind": "custom",
+      "refersTo": "log-button",
+      "description": "Raised round button that opens the entry sheet.",
+      "html": "<button class=\"ds-log\" aria-label=\"Log a shift\"><svg viewBox=\"0 0 24 24\" width=\"26\" height=\"26\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M12 5v14M5 12h14\"/></svg></button>",
+      "css": ".ds-log { display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink); cursor: pointer; box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 45%, transparent); } .ds-log:hover { opacity: 0.9; } .ds-log:active { opacity: 0.8; } .ds-log:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Recessed field with a label above.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-label\">Trips completed</span><input class=\"ds-input\" type=\"text\" inputmode=\"numeric\" value=\"15\"></label>",
+      "css": ".ds-field { display: block; font-family: var(--font-geist-sans), system-ui, sans-serif; } .ds-label { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 500; color: var(--muted); } .ds-input { box-sizing: border-box; width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); color: var(--foreground); font: inherit; font-size: 15px; } .ds-input:hover { border-color: var(--border-light); } .ds-input:focus-visible, .ds-input:active { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-muted); }"
+    },
+    {
+      "name": "Segmented Toggle",
+      "kind": "chip",
+      "description": "Switches between two or three views.",
+      "html": "<div class=\"ds-seg\"><button class=\"ds-seg-item ds-seg-on\" aria-pressed=\"true\">Week</button><button class=\"ds-seg-item\" aria-pressed=\"false\">Month</button></div>",
+      "css": ".ds-seg { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-raised); font-family: var(--font-geist-sans), system-ui, sans-serif; } .ds-seg-item { height: 26px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: color 0.15s, background 0.15s; } .ds-seg-item:hover, .ds-seg-item:active { color: var(--text-secondary); } .ds-seg-item.ds-seg-on { background: var(--accent); color: var(--accent-ink); } .ds-seg-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }"
+    },
+    {
+      "name": "Platform Badge",
+      "kind": "chip",
+      "description": "Names the platform a shift was driven for.",
+      "html": "<span class=\"ds-plat\">DoorDash</span>",
+      "css": ".ds-plat { display: inline-block; padding: 2px 8px; border-radius: 8px; font-family: var(--font-geist-sans), system-ui, sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 0.025em; text-transform: uppercase; color: var(--doordash); background: color-mix(in srgb, var(--doordash) 12%, transparent); }"
+    },
+    {
+      "name": "Hero Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Holds the one lit number on a screen.",
+      "html": "<section class=\"ds-hero\"><div class=\"ds-hero-label\">Earned this week</div><div class=\"ds-hero-num\">$1,098.50</div></section>",
+      "css": ".ds-hero { padding: 20px; border: 1px solid var(--border); border-radius: 16px; background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--accent) 16%, transparent) 0%, transparent 55%), var(--surface); box-shadow: var(--card-shadow); color: var(--foreground); font-family: var(--font-geist-sans), system-ui, sans-serif; } .ds-hero-label { margin-bottom: 10px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); } .ds-hero-num { font-size: 44px; font-weight: 700; line-height: 1; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Bottom Navigation",
+      "kind": "nav",
+      "description": "Fixed bar with four labeled tabs.",
+      "html": "<nav class=\"ds-nav\"><a href=\"#\" class=\"ds-tab ds-tab-on\" aria-current=\"page\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 10.5 12 3l9 7.5\"/><path d=\"M5 9.5V21h14V9.5\"/></svg>Dashboard</a><a href=\"#\" class=\"ds-tab\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 6h13\"/><path d=\"M8 12h13\"/><path d=\"M8 18h13\"/><circle cx=\"3.5\" cy=\"6\" r=\"1\"/><circle cx=\"3.5\" cy=\"12\" r=\"1\"/><circle cx=\"3.5\" cy=\"18\" r=\"1\"/></svg>Shifts</a><a href=\"#\" class=\"ds-tab\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 17l6-6 4 4 7-8\"/><path d=\"M17 7h4v4\"/></svg>Trends</a><a href=\"#\" class=\"ds-tab\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21c0-4 4-6 8-6s8 2 8 6\"/></svg>Profile</a></nav>",
+      "css": ".ds-nav { display: flex; height: 64px; border-top: 1px solid var(--border); background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(24px); font-family: var(--font-geist-sans), system-ui, sans-serif; } .ds-tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 10px; font-weight: 600; letter-spacing: 0.01em; color: var(--muted); text-decoration: none; } .ds-tab:hover, .ds-tab:active { color: var(--text-secondary); } .ds-tab.ds-tab-on { color: var(--accent); } .ds-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Night Dashboard",
+    "overview": "Odometry looks like a car's instrument cluster after dark. The panel is near-black and quiet, one number is lit, and color comes on only when it has something to say. A driver glancing down between trips should find the answer before they start reading.\n\nThe system is restrained on purpose. Surfaces separate by small steps in tone and thin borders, and type does most of the work: large, tight, tabular figures against small, quiet labels. Blue marks what can be pressed or what is current. Green means a shift is running or a result is good. The platform colors belong to Uber, Lyft, and DoorDash and appear only as their labels.\n\nIt is not accounting software, a trading terminal, a generic SaaS page, or a game. It is a tool in a car, used one-handed by someone who is working.",
+    "keyCharacteristics": [
+      "Dark mode first, with a complete light theme that follows the device setting.",
+      "One dominant number per screen, with supporting figures clearly smaller.",
+      "Thin borders and tonal steps for structure; colored glow only on the main action.",
+      "Geist for everything, with Geist Mono reserved for odometer readings.",
+      "A single centered column on a phone, with the main action in the bottom bar."
+    ],
+    "rules": [
+      {
+        "name": "The Signal Rule",
+        "body": "Color reports a state or marks an action. If removing a color loses no information, remove it.",
+        "section": "colors"
+      },
+      {
+        "name": "The Borrowed Color Rule",
+        "body": "Platform colors identify platforms. They never style buttons, headings, or decoration, and the platform's name always appears with them.",
+        "section": "colors"
+      },
+      {
+        "name": "The Legible Label Rule",
+        "body": "Anything a driver needs to read uses `text-secondary` or stronger. In the dark theme `muted` on `surface` measures 3.7:1 and `faint` 2.4:1, both below the 4.5:1 that WCAG AA requires for small text.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Lit Number Rule",
+        "body": "Each screen has a single figure at hero size. Everything else is 24px or smaller.",
+        "section": "typography"
+      },
+      {
+        "name": "The Steady Digits Rule",
+        "body": "Every figure that updates, lines up, or gets compared uses tabular numerals.",
+        "section": "typography"
+      },
+      {
+        "name": "The Odometer Face Rule",
+        "body": "Geist Mono means \"read from the car\". It is not used for money, times, code styling, or decoration.",
+        "section": "typography"
+      },
+      {
+        "name": "The Glow Means Go Rule",
+        "body": "Only the main action may glow, and only one thing glows at a time on a screen. Cards, charts, and text never do.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do design the dark theme first, then check the light theme, using the color tokens for both.",
+      "Do give each screen one hero number, with a metric label naming it.",
+      "Do use tabular numerals for money, time, trips, and distance.",
+      "Do pair every status or platform color with a word or icon.",
+      "Do use `text-secondary` or stronger for text a driver needs to read.",
+      "Do make new tap targets at least 44px in both directions, for one-handed use in a parked car.",
+      "Do respect reduced-motion settings in new motion, and keep transitions at 120 to 200ms. The 500ms card flip is the only exception.",
+      "Do draw icons as 2px outlines in the current text color."
+    ],
+    "donts": [
+      "Don't make it look like accounting software: no dense tables, spreadsheet grids, or walls of small gray text on driver screens.",
+      "Don't make it look like a crypto or trading app: no neon effects, glowing charts, or red and green tickers.",
+      "Don't make it look like a generic SaaS page: no new purple-blue gradients, gradient text, uppercase labels above every heading, or rows of identical icon cards. The landing page has some of these today; don't copy them elsewhere.",
+      "Don't gamify it: no streaks, confetti, achievement badges, or mascots.",
+      "Don't use Ignition Green for anything but a running shift and the capture flow's own confirmation.",
+      "Don't put white text on Ignition Green; use `live-ink`.",
+      "Don't use emoji as interface icons in new work. The capture and review screens still do.",
+      "Don't hardcode a color that already has a token."
+    ]
+  }
+}
