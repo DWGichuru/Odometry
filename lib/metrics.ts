@@ -37,6 +37,33 @@ export const AI_METRICS = {
   cost: "ai_cost_usd",
 } as const;
 
+/** Figures saved from Stripe. Money is signed, in major units, grouped by settlement currency. */
+export const STRIPE_METRICS = {
+  /** Day of the run. Dimension is the price currency. */
+  mrr: "stripe_mrr",
+  /** Day of the run. No dimension. Saved even when 0. */
+  payers: "stripe_payers",
+  charges: "stripe_charges",
+  refunds: "stripe_refunds",
+  disputes: "stripe_disputes",
+  fees: "stripe_fees",
+  other: "stripe_other",
+  net: "stripe_net",
+  /** Day is the session's UTC creation day. Dimension is complete or expired. */
+  checkouts: "stripe_checkouts",
+} as const;
+
+/** Money and checkout metrics replaced as a set when a Stripe sync runs. */
+export const STRIPE_DAILY_METRICS = [
+  STRIPE_METRICS.charges,
+  STRIPE_METRICS.refunds,
+  STRIPE_METRICS.disputes,
+  STRIPE_METRICS.fees,
+  STRIPE_METRICS.other,
+  STRIPE_METRICS.net,
+  STRIPE_METRICS.checkouts,
+] as const;
+
 type MetricPoint<Dimensions> = {
   [M in keyof Dimensions]: { day: Date; metric: M; dimension: Dimensions[M]; value: number };
 }[keyof Dimensions];

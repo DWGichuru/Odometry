@@ -8,6 +8,8 @@ import GainedLostCard, { GAINED_LOST_TITLE } from "@/components/admin/GainedLost
 import MrrByMonthCard, { MRR_BY_MONTH_TITLE } from "@/components/admin/MrrByMonthCard";
 import PeriodControl from "@/components/admin/PeriodControl";
 import RevenueStats, { RevenueStatsSkeleton } from "@/components/admin/RevenueStats";
+import StripeMrrCard, { STRIPE_MRR_TITLE } from "@/components/admin/StripeMrrCard";
+import StripeRevenueCard, { STRIPE_REVENUE_TITLE } from "@/components/admin/StripeRevenueCard";
 import SubscribersCard, { SUBSCRIBERS_TITLE } from "@/components/admin/SubscribersCard";
 import TrialToPaidCard, { TRIAL_TO_PAID_TITLE } from "@/components/admin/TrialToPaidCard";
 import { parsePeriod } from "@/lib/admin-period";
@@ -29,7 +31,7 @@ export default async function AdminRevenuePage({ searchParams }: AdminRevenuePag
     <>
       <AdminPageHead
         title="Revenue"
-        description="Trials, payers, and estimated monthly income, before discounts, fees, and tax."
+        description="Trials, payers, and estimates from the app. Stripe's charges, refunds, fees, net, and MRR after discounts come straight from Stripe."
       >
         <PeriodControl path={PATH} selected={period} />
       </AdminPageHead>
@@ -58,6 +60,22 @@ export default async function AdminRevenuePage({ searchParams }: AdminRevenuePag
           route={PATH}
           skeleton={<CardSkeleton title={TRIAL_TO_PAID_TITLE} height="h-[260px]" />}
           load={() => TrialToPaidCard({ period })}
+        />
+        <CardBoundary
+          title={STRIPE_REVENUE_TITLE}
+          subject="Stripe revenue by month"
+          className="col-span-8 max-[67.5em]:col-span-12"
+          route={PATH}
+          skeleton={<CardSkeleton title={STRIPE_REVENUE_TITLE} height="h-[260px]" />}
+          load={StripeRevenueCard}
+        />
+        <CardBoundary
+          title={STRIPE_MRR_TITLE}
+          subject="Stripe MRR and checkouts"
+          className="col-span-4 max-[67.5em]:col-span-12"
+          route={PATH}
+          skeleton={<CardSkeleton title={STRIPE_MRR_TITLE} height="h-[260px]" />}
+          load={() => StripeMrrCard({ period })}
         />
         <CardBoundary
           title={GAINED_LOST_TITLE}

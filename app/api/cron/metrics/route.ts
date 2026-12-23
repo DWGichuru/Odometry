@@ -3,10 +3,12 @@ import { alertOnFailure } from "@/lib/alert";
 import { pruneAppEvents } from "@/lib/events/prune";
 import { saveAiTotals } from "@/lib/services/ai-usage";
 import { saveDailySnapshot } from "@/lib/services/metrics";
+import { syncStripeMetrics } from "@/lib/services/stripe-metrics";
 
 const JOBS = [
   { name: "Daily snapshot", failure: "Daily snapshot failed", run: saveDailySnapshot },
   { name: "Daily AI totals", failure: "Daily AI totals failed", run: saveAiTotals },
+  { name: "Stripe metrics", failure: "Stripe metrics failed", run: syncStripeMetrics },
   { name: "Usage record pruning", failure: "Usage record pruning failed", run: pruneAppEvents },
 ] as const;
 

@@ -294,6 +294,16 @@ model DailyMetric {
   @@index([metric, day])
 }
 
+/// When each outside source was last read. Never store a response, ID, or message here.
+model MetricSync {
+  /// "STRIPE". A string, so 23c and 23d need no migration.
+  source        String    @id
+  lastAttemptAt DateTime
+  lastSuccessAt DateTime?
+  /// Error name and code from `labelError`. Null after a success.
+  lastError     String?
+}
+
 /// Never store a user ID, exact time, image, prompt, response, or reading here.
 model AiCall {
   /// Random, because a cuid contains the time it was created.

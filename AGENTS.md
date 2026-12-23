@@ -61,6 +61,7 @@ Required for Vercel production deployment (set in Settings > Environment Variabl
 | `ADMIN_EMAILS` | Comma-separated emails of verified accounts allowed to open `/admin`. If unset, nobody can. |
 | `EVENTS_ENABLED` | Set to `true` to record product usage events in `AppEvent`; anything else records nothing, so it is also the kill switch. Set it in the Production environment only, and only once the updated privacy policy is live and the App Store privacy label declares usage data. |
 | `CRON_SECRET` | Authenticates the daily `/api/cron/metrics` job that Vercel Cron runs (at least 16 letters and numbers). If unset, the job returns 401 and no snapshot is saved. |
+| `STRIPE_METRICS_KEY` | Restricted, read-only Stripe key for the daily metrics job (Read on subscriptions, coupons, balance transactions, and checkout sessions; nothing else). Production only. If unset, the Stripe sync is skipped. |
 
 Third-party dashboard URLs to update with the production domain:
 

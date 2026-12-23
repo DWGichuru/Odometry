@@ -1,7 +1,9 @@
 import { cache } from "react";
 import { parseAdminEmails, realUserWhere } from "@/lib/admin";
 import { SUBSCRIPTION_HISTORY_START, type HistoryEvent, type MetricRow } from "@/lib/admin-revenue";
+import { STRIPE_SOURCE, type StripeSync } from "@/lib/admin-stripe";
 import { SUBSCRIPTION_ROW_SELECT } from "@/lib/admin-subscriptions";
+import { STRIPE_METRICS } from "@/lib/metrics";
 import { prisma } from "@/lib/prisma";
 
 const realUsers = () => realUserWhere(parseAdminEmails(process.env.ADMIN_EMAILS));
@@ -60,4 +62,32 @@ export const getSubscriptionCounters = cache(async (): Promise<MetricRow[]> => {
     },
   });
   return rows.map((row) => ({ ...row, value: Number(row.value) }));
+});
+
+export interface StripeFigures {
+  rows: MetricRow[];
+  sync: StripeSync | null;
+  hasKey: boolean;
+}
+
+/** Stripe rows, sync status, and whether a key is configured, read once per request. */
+export const getStripeFigures = cache(async (): Promise<StripeFigures> => {
+  const [rows, sync] = await Promise.all([
+    prisma.dailyMetric.findMany({
+      where: { metric: { in: Object.values(STRIPE_METRICS) } },
+    }),
+    prisma.metricSync.findUnique({ where: { source: STRIPE_SOURCE } }),
+  ]);
+
+  return {
+    rows: rows.map((row) => ({ ...row, value: Number(row.value) })),
+    sync: sync
+      ? {
+          lastAttemptAt: sync.lastAttemptAt,
+          lastSuccessAt: sync.lastSuccessAt,
+          lastError: sync.lastError,
+        }
+      : null,
+    hasKey: Boolean(process.env.STRIPE_METRICS_KEY),
+  };
 });

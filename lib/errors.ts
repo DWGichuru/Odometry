@@ -36,6 +36,7 @@ export type AlertContext =
   | "Screenshot extraction failed"
   | "Stripe checkout session creation failed"
   | "Stripe customer deletion failed during account deletion"
+  | "Stripe metrics failed"
   | "Stripe portal session creation failed"
   | "Stripe webhook processing failed"
   | "Subscription history failed and was skipped"
